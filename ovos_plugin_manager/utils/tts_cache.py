@@ -262,6 +262,33 @@ class TextToSpeechCache:
             phoneme_file = PhonemeFile(self.temporary_cache_dir, sentence_hash)
         return phoneme_file
 
+    def count_use(self, sentence_hash: str):
+        """Count a use of a cached sentence; move its files to the persistent cache at `persist_thresh`."""
+        if not self.persist:
+            return
+        audio_file, phoneme_file = self.cached_sentences[sentence_hash]
+        if audio_file.path.parent == self.persistent_cache_dir:
+            return
+        count = self._sentence_count.get(sentence_hash, 0) + 1
+        self._sentence_count[sentence_hash] = count
+        if count < self.persist_thresh:
+            return
+        try:
+            for cached_file in (audio_file, phoneme_file):
+                if cached_file is not None:
+                    self._move_to_persistent(cached_file)
+        except OSError:
+            LOG.exception(f"Failed to move {sentence_hash} to the persistent TTS cache")
+
+    def _move_to_persistent(self, cached_file):
+        """Move a cache file to the persistent directory, never leaving a partial file there."""
+        target = self.persistent_cache_dir / cached_file.name
+        partial = target.with_name(target.name + ".part")
+        shutil.copy2(cached_file.path, partial)
+        os.replace(partial, target)
+        cached_file.path.unlink()
+        cached_file.path = target
+
     def _should_persist(self, sentence_hash: str):
         if self.persist:
             if sentence_hash not in self._sentence_count:

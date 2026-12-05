@@ -430,6 +430,7 @@ class TTS:
         cache = ctxt.get_cache(self.audio_ext, self.config)
 
         if self.enable_cache and sentence_hash in cache:
+            cache.count_use(sentence_hash)
             audio, phonemes = ctxt.get_from_cache(sentence, cache)
             self.add_metric({"metric_type": "tts.synth.finished", "cache": True})
             return audio, phonemes

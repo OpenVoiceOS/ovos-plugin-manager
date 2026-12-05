@@ -291,5 +291,73 @@ class TestCurateCache(unittest.TestCase):
         self.assertEqual(result, [])
 
 
+class TestPersistThreshOnCacheHits(unittest.TestCase):
+    """Cache hits in TTS.synth count toward persist_thresh."""
+
+    def _tts(self, **config):
+        from ovos_plugin_manager.templates.tts import TTS, TTSContext
+
+        class FakeTTS(TTS):
+            calls = 0
+
+            def get_tts(self, sentence, wav_file, **kwargs):
+                FakeTTS.calls += 1
+                Path(wav_file).write_bytes(b"audio")
+                return wav_file, [("a", 0.1)]
+
+        root = Path(tempfile.mkdtemp())
+        self.tmp, self.persistent = root / "tmp", root / "persistent"
+        for target, value in (("get_tmp_cache_dir", str(self.tmp)),
+                              ("get_xdg_cache_save_path", str(self.persistent))):
+            patcher = patch(f"ovos_plugin_manager.utils.tts_cache.{target}",
+                            lambda *_, v=value: v)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        TTSContext._caches.clear()
+        self.addCleanup(TTSContext._caches.clear)
+        self.persistent_files = lambda: sorted(
+            p.suffix for p in self.persistent.rglob("*") if p.is_file())
+        return FakeTTS(config={"module": "fake", **config}, audio_ext="wav")
+
+    def test_files_move_at_threshold(self) -> None:
+        tts = self._tts(persist_cache=True, persist_thresh=3)
+        tts.synth("hello")
+        tts.synth("hello")
+        self.assertEqual(self.persistent_files(), [])
+        tts.synth("hello")
+        self.assertEqual(self.persistent_files(), [".pho", ".wav"])
+        self.assertEqual(list(self.tmp.rglob("*.wav")), [])
+        for _ in range(2):
+            audio, phonemes = tts.synth("hello")
+        self.assertTrue(audio.path.is_file())
+        self.assertEqual(audio.path.read_bytes(), b"audio")
+        self.assertIn(self.persistent, audio.path.parents)
+        self.assertEqual(phonemes, [["a", 0.1]])
+        self.assertEqual(type(tts).calls, 1)
+
+    def test_threshold_one_persists_on_first_synth(self) -> None:
+        for thresh in (0, 1):
+            tts = self._tts(persist_cache=True, persist_thresh=thresh)
+            tts.synth("hello")
+            self.assertEqual(self.persistent_files(), [".pho", ".wav"])
+            tts.synth("hello")
+            self.assertEqual(self.persistent_files(), [".pho", ".wav"])
+
+    def test_persist_cache_off_keeps_temporary(self) -> None:
+        tts = self._tts(persist_cache=False, persist_thresh=2)
+        for _ in range(5):
+            tts.synth("hello")
+        self.assertEqual(self.persistent_files(), [])
+        self.assertEqual(len(list(self.tmp.rglob("*.wav"))), 1)
+
+    def test_cache_disabled_synthesizes_every_time(self) -> None:
+        tts = self._tts(persist_cache=True, persist_thresh=2, enable_cache=False)
+        for _ in range(3):
+            tts.synth("hello")
+        self.assertEqual(type(tts).calls, 3)
+        # define_audio_file counts each synthesis: the second one is persistent
+        self.assertEqual(self.persistent_files(), [".wav"])
+
+
 if __name__ == "__main__":
     unittest.main()
