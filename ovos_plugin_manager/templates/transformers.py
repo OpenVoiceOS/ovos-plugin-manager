@@ -124,7 +124,7 @@ class IntentTransformer:
         
         This method can be used to modify or inject data into the intent, such as performing named entity recognition (NER) or altering match data. By default, it returns the intent unchanged.
         
-        Use `intent.lang` as the language of the utterance. Do not read the session for it. A returned match with no `lang` keeps the `lang` of the match that the transformer received.
+        `intent.lang` is the language that the match was performed in. When it is `None`, the plugin did not state the language.
 
         Args:
             intent: The intent match object to be transformed.

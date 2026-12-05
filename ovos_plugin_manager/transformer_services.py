@@ -425,8 +425,6 @@ class IntentTransformersService(TransformersService):
                                 f"identity (match_type/skill_id); ignoring its "
                                 f"output per OVOS-TRANSFORM-1 §3.4")
                     continue
-                if result.lang is None:
-                    result.lang = intent.lang
                 intent = result
                 LOG.debug("%s: %s", module.name, intent)
             except Exception as e:

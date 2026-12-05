@@ -18,7 +18,7 @@ class IntentHandlerMatch:
         match_data (Optional[Dict]): Additional data provided by the intent match.
         skill_id (Optional[str]): The skill this handler belongs to.
         utterance (Optional[str]): The original utterance triggering the intent.
-        lang (Optional[str]): BCP-47 tag of the utterance that produced the match. The orchestrator sets it before the intent transformers run. None when the producer did not set it.
+        lang (Optional[str]): BCP-47 tag of the utterance that produced the match. The pipeline plugin sets it to the language that the match was performed in (OVOS-PIPELINE-1 §4.1). None when the plugin did not set it.
     """
     match_type: str
     match_data: Optional[Dict] = None
