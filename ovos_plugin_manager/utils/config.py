@@ -122,7 +122,7 @@ def load_plugin_configs(plug_name: str,
     """
     config = load_plugin(plug_name + ".config", plug_type)
     if normalize_language_keys:
-        return {standardize_lang(lang): v for lang, v in config.items()}
+        return {standardize_lang(lang): v for lang, v in (config or {}).items()}
     return config
 
 
