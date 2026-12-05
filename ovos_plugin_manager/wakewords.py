@@ -173,6 +173,8 @@ class OVOSWakeWordFactory:
             LOG.warning(f"replace ` ` in {hotword} with `_`")
             hotword = hotword.replace(' ', '_')
         ww_config = ww_configs.get(hotword)
+        if ww_config is None:
+            raise ValueError(f"Unknown hotword: {hotword}")
         module = ww_config.get("module", "pocketsphinx")
         try:
             return cls.load_module(module, hotword, ww_config)
