@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.1.1a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.1.1a2) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.1.1a1...3.1.1a2)
+
+**Merged pull requests:**
+
+- refactor: shorter docstrings and simpler code [\#488](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/488) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.1.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.1.1a1) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.1.0a2...3.1.1a1)
