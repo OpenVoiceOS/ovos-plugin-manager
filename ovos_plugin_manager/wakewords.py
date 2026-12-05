@@ -11,36 +11,19 @@ from ovos_plugin_manager.utils import PluginTypes, PluginConfigTypes
 
 
 def find_wake_word_plugins() -> Dict[str, Type[HotWordEngine]]:
-    """
-    Discover installed wake word plugin classes.
-    
-    @returns: dict mapping entry point names to the uninstantiated wake word plugin class
-    """
+    """Map the name of each installed wake word plugin to its class."""
     from ovos_plugin_manager.utils import find_plugins
     return find_plugins(PluginTypes.WAKEWORD)
 
 
 def load_wake_word_plugin(module_name: str) -> Type[HotWordEngine]:
-    """
-    Load an uninstantiated wake word plugin class by its entrypoint name.
-    
-    Parameters:
-        module_name (str): Plugin entrypoint name for the wake word plugin to load.
-    
-    Returns:
-        Type[HotWordEngine]: The uninstantiated wake word plugin class.
-    """
+    """Return the class of wake word plugin `module_name`, or None when it is not installed."""
     from ovos_plugin_manager.utils import load_plugin
     return load_plugin(module_name, PluginTypes.WAKEWORD)
 
 
 def find_wake_word_verifier_plugins() -> Dict[str, Type[HotWordVerifier]]:
-    """
-    Discover installed wake word verifier plugins.
-    
-    Returns:
-        Mapping from plugin entry point name to the uninstantiated `HotWordVerifier` class.
-    """
+    """Map the name of each installed wake word verifier plugin to its class."""
     from ovos_plugin_manager.utils import find_plugins
     return find_plugins(PluginTypes.WAKEWORD_VERIFIER)
 
@@ -98,58 +81,29 @@ def get_ww_supported_langs() -> dict:
 
 
 def get_hotwords_config(config: dict = None) -> dict:
-    """
-    Retrieve the "hotwords" section from the provided configuration.
-    
-    Parameters:
-        config (dict): Global configuration or plugin-specific configuration to read from. If omitted, defaults from the plugin manager are used.
-    
-    Returns:
-        dict: The hotwords configuration mapping (an empty dict if no hotwords configuration is present).
-    """
+    """Return the wake word configurations: the ``hotwords`` section of `config` (default ``Configuration()``)."""
     from ovos_plugin_manager.utils.config import get_plugin_config
     return get_plugin_config(config, "hotwords")
 
 
 def get_ww_id(plugin_name: str, ww_name: str, ww_config: dict) -> str:
-    """
-    Compute a stable unique identifier for a wake word configuration.
-    
-    Parameters:
-        plugin_name (str): Wake word plugin entry point name.
-        ww_name (str): Wake word phrase name (for example, "hey mycroft").
-        ww_config (dict): Wake word configuration whose canonical JSON representation is used to differentiate configurations.
-    
-    Returns:
-        str: Identifier string in the form "<plugin_name>_<ww_name>_<md5_hash>" where the hash is derived from the canonical JSON of `ww_config`.
-    """
+    """Return ``<plugin_name>_<ww_name>_<hash>``; the hash does not depend on the key order of `ww_config`."""
     ww_hash = md5(json.dumps(ww_config, sort_keys=True).encode("utf-8")).hexdigest()
     return f"{plugin_name}_{ww_name}_{ww_hash}"
 
 
 def scan_wws() -> dict:
-    """
-    Enumerate installed wake word plugins and cache their configurations.
-    
-    Returns:
-        dict: Mapping from wake word id (str) to its configuration dict.
-    
-    Raises:
-        NotImplementedError: Always — wake word metadata reporting is work in progress.
-    """
-    ww_ids = {}
+    """Not implemented: always raises NotImplementedError."""
     raise NotImplementedError("plugin wake word metadata reporting is WIP")
 
 
 def get_wws(scan: bool = False) -> dict:
-    """
-    Retrieve all available wake word configurations from disk, rescanning installed plugins when requested.
-    
-    Parameters:
-        scan (bool): If True, re-scan installed wake word plugins before reading configs from disk.
-    
+    """Read the wake word configurations in ``<xdg data>/OPM/ww_configs/<lang>``.
+
+    `scan=True` calls `scan_wws` first, which is not implemented.
+
     Returns:
-        dict: Mapping from wake word identifier (string) to the wake word configuration dictionary.
+        dict: file name to wake word configuration
     """
     if scan:
         try:
@@ -187,13 +141,11 @@ class OVOSWakeWordFactory:
 
     @staticmethod
     def load_module(module: str, hotword: str, hotword_config: dict) -> HotWordEngine:
-        """
-        Get an initialized HotWordEngine using the specified module and hotword
+        """Get an initialized HotWordEngine using the specified module and hotword
         @param module: hotword plugin to load (not parsed)
         @param hotword: string hotword to load
         @param hotword_config: configuration for the specified `hotword`.
             Equivalent to Configuration()['hotwords'][hotword]
-        @param loop: Unused
         @return: Initialized HotWordEngine
         """
         # config here is config['hotwords'][module]

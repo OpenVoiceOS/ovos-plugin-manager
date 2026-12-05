@@ -49,7 +49,7 @@ def get_plugin_config(config: Optional[dict] = None, section: str = None,
         # With some exceptions, plugins will want a `lang` value. If it was not
         # set in the section or module config, use the default top-level config.
         config.setdefault('lang', lang)
-    LOG.debug(f"Loaded configuration: {config}")
+    LOG.debug("Loaded configuration: %s", config)
     return config
 
 
@@ -105,7 +105,7 @@ def sort_plugin_configs(configs: dict) -> dict:
             LOG.exception(f"Invalid plugin data: {plug_name}")
             bad_plugs.append(plug_name)
 
-    for plug_name in [p for p in bad_plugs if p in configs]:
+    for plug_name in bad_plugs:
         configs.pop(plug_name)
 
     LOG.debug(configs)
@@ -116,16 +116,9 @@ def load_plugin_configs(plug_name: str,
                         plug_type: Optional[PluginConfigTypes] = None,
                         normalize_language_keys: bool = False) -> \
         Union[dict, list]:
-    """
-    Load a specific plugin's valid configurations.
+    """Return the configurations that plugin `plug_name` ships.
 
-    Arguments:
-        plug_type: (str) plugin type name. Ex. "mycroft.plugin.tts".
-        plug_name: (str) specific plugin name
-        normalize_language_keys: (bool) If true, normalize dict keys as langs
-    Returns:
-        Loaded configuration dict, list of dicts, or None
-        if no matching object was found.
+    With `normalize_language_keys` the keys are standardized as language tags.
     """
     config = load_plugin(plug_name + ".config", plug_type)
     if normalize_language_keys:
@@ -155,8 +148,7 @@ def get_plugin_supported_languages(plug_type: PluginTypes) -> dict:
         configs = load_plugin_configs(plug, PluginConfigTypes(f"{plug_type.value}.config")) or {}
         for lang, config in configs.items():
             lang = standardize_lang(lang)
-            lang_configs.setdefault(lang, list())
-            lang_configs[lang].append(plug)
+            lang_configs.setdefault(lang, []).append(plug)
     return lang_configs
 
 

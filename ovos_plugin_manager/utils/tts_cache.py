@@ -12,58 +12,25 @@ from ovos_utils.log import LOG
 
 
 def hash_sentence(sentence: str):
-    """Convert the sentence into a hash value used for the file name
-
-    Args:
-        sentence: The sentence to be cached
-    """
-    encoded_sentence = sentence.encode("utf-8", "ignore")
-    sentence_hash = hashlib.md5(encoded_sentence).hexdigest()
-    return sentence_hash
+    """MD5 hex digest of `sentence`, used as the cache file name."""
+    return hashlib.md5(sentence.encode("utf-8", "ignore")).hexdigest()
 
 
 def hash_from_path(path: Path) -> str:
-    """Returns hash from a given path.
+    """File name of `path` without its last suffix.
 
-    Simply removes extension and folder structure leaving the hash.
-
-    NOTE: this does not do any hashing at all and naming is misleading
-          however we keep the method around for backwards compat imports
-          this is exclusively for usage with cached TTS files
-
-    Args:
-        path: path to get hash from
-
-    Returns:
-        Hash reference for file.
+    No hashing occurs: cached TTS files are already named by their hash.
     """
-    # NOTE: this does not do any hashing at all and naming is misleading
-    # however we keep the method around for backwards compat imports
-    # this is assumed to be used only to load cached TTS which is already named with an hash
     return path.with_suffix('').name
 
 
 def mb_to_bytes(size):
-    """Takes a size in MB and returns the number of bytes.
-
-    Args:
-        size(int/float): size in Mega Bytes
-
-    Returns:
-        (int/float) size in bytes
-    """
+    """Convert megabytes to bytes."""
     return size * 1024 * 1024
 
 
 def _get_cache_entries(directory):
-    """Get information tuple for all regular files in directory.
-
-    Args:
-        directory (str): path to directory to check
-
-    Returns:
-        (tuple) (modification time, size, filepath)
-    """
+    """Yield ``(modification time, size, path)`` for each regular file in `directory`."""
     entries = (os.path.join(directory, fn) for fn in os.listdir(directory))
     entries = ((os.stat(path), path) for path in entries)
 
@@ -73,15 +40,7 @@ def _get_cache_entries(directory):
 
 
 def _delete_oldest(entries, bytes_needed):
-    """Delete files with oldest modification date until space is freed.
-
-    Args:
-        entries (tuple): file + file stats tuple
-        bytes_needed (int): disk space that needs to be freed
-
-    Returns:
-        (list) all removed paths
-    """
+    """Delete the oldest files until more than `bytes_needed` are freed; return the deleted paths."""
     deleted_files = []
     space_freed = 0
     for moddate, fsize, path in sorted(entries):
@@ -99,44 +58,33 @@ def _delete_oldest(entries, bytes_needed):
 
 
 def curate_cache(directory, min_free_percent=5.0, min_free_disk=50):
-    """Clear out the directory if needed.
+    """Delete the oldest files of `directory` when the disk is low on space.
 
-    The curation will only occur if both the precentage and actual disk space
-    is below the limit. This assumes all the files in the directory can be
-    deleted as freely.
+    Files are deleted only when the free space is below both limits.
 
     Args:
-        directory (str): directory path that holds cached files
-        min_free_percent (float): percentage (0.0-100.0) of drive to keep free,
-                                  default is 5% if not specified.
-        min_free_disk (float): minimum allowed disk space in MB, default
-                               value is 50 MB if not specified.
+        directory (str): cache directory; every file in it can be deleted
+        min_free_percent (float): percentage (0.0-100.0) of the drive to keep free
+        min_free_disk (float): disk space to keep free, in MB
+
+    Returns:
+        list: the deleted paths
     """
-    # Simpleminded implementation -- keep a certain percentage of the
-    # disk available.
-    # TODO: Would be easy to add more options, like whitelisted files, etc.
     deleted_files = []
 
     if not isdir(directory):
         raise NotADirectoryError(directory)
 
-    # Get the disk usage statistics bout the given path
     space = shutil.disk_usage(directory)
-
     percent_free = space.free * 100 / space.total
-
     min_free_disk = mb_to_bytes(min_free_disk)
 
     if percent_free < min_free_percent and space.free < min_free_disk:
         LOG.info('Low diskspace detected, cleaning cache')
-        # calculate how many bytes we need to delete
         bytes_needed = (min_free_percent - percent_free) / 100.0 * space.total
         bytes_needed = int(bytes_needed + 1.0)
 
-        # get all entries in the directory w/ stats
-        entries = _get_cache_entries(directory)
-        # delete as many as needed starting with the oldest
-        deleted_files = _delete_oldest(entries, bytes_needed)
+        deleted_files = _delete_oldest(_get_cache_entries(directory), bytes_needed)
 
     return deleted_files
 
@@ -150,10 +98,7 @@ class AudioFile:
         self.audio_data = None
 
     def save(self, audio: bytes):
-        """Write a TTS cache file containing the audio to be spoken.
-        Args:
-            audio: TTS inference of a sentence
-        """
+        """Write `audio` to the cache file; a failure is logged, not raised."""
         try:
             self.audio_data = audio
             with open(self.path, "wb") as audio_file:
@@ -198,10 +143,7 @@ class PhonemeFile:
         return self.phonemes
 
     def save(self, phonemes):
-        """Write a TTS cache file containing the phoneme to be displayed.
-        Args:
-            phonemes: instructions for how to make the mouth on a device move
-        """
+        """Write `phonemes` as JSON to the cache file; a failure is logged, not raised."""
         self.phonemes = phonemes
         try:
             rec = json.dumps(phonemes)
@@ -218,7 +160,7 @@ class PhonemeFile:
 
 
 class TextToSpeechCache:
-    """Class for all persistent and temporary caching operations."""
+    """Persistent and temporary cache of one TTS voice."""
 
     def __init__(self, tts_config, tts_name, audio_file_type):
         self.config = tts_config
@@ -254,9 +196,7 @@ class TextToSpeechCache:
                     (phonemes is None or phonemes.exists()))
 
     def load_persistent_cache(self):
-        """There may be files pre-loaded in the persistent cache directory
-        prior to run time, such as pre-recorded audio files.
-        """
+        """Register the files that are already in the persistent cache directory, e.g. pre-recorded audio."""
         if self.persistent_cache_dir is not None:
             self._load_existing_audio_files()
             self._load_existing_phoneme_files()
@@ -271,10 +211,7 @@ class TextToSpeechCache:
             self.cached_sentences[sentence_hash] = audio_file, None
 
     def _load_existing_phoneme_files(self):
-        """Find the TTS phoneme files already in the persistent cache.
-        A phoneme file is no good without an audio file to pair it with.  If
-        no audio file matches, do not load the phoneme.
-        """
+        """Register the phoneme files of the persistent cache that have a matching audio file."""
         for file_path in self.persistent_cache_dir.glob("*.pho"):
             sentence_hash = file_path.name.split(".")[0]
             cached_sentence = self.cached_sentences.get(sentence_hash)
@@ -299,12 +236,10 @@ class TextToSpeechCache:
             files_removed = curate_cache(str(self.temporary_cache_dir),
                                          min_free_percent=self.min_free_percent)
         except NotADirectoryError:
-            LOG.info(f"Nothing to curate")
+            LOG.info("Nothing to curate")
             return
-        hashes = set([hash_from_path(Path(path)) for path in files_removed])
-        for sentence_hash in hashes:
-            if sentence_hash in self.cached_sentences:
-                self.cached_sentences.pop(sentence_hash)
+        for path in files_removed:
+            self.cached_sentences.pop(hash_from_path(Path(path)), None)
 
     def define_audio_file(self, sentence_hash: str, persistent=False) -> AudioFile:
         """Build an instance of an object representing an audio file."""
