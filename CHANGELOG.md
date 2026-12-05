@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.1.0a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.1.0a2) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.1.0a1...3.1.0a2)
+
+**Merged pull requests:**
+
+- test: wuu is not offered a zh config [\#483](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/483) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.1.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.1.0a1) (2026-10-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.0.1a1...3.1.0a1)
@@ -348,10 +356,6 @@
 ## [2.1.1a4](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.1.1a4) (2026-01-08)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.1.1a2...2.1.1a4)
-
-**Merged pull requests:**
-
-- refactor: port AudioData from speechrecognition library [\#357](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/357) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.1.1a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.1.1a2) (2025-12-19)
 
