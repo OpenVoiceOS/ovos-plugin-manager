@@ -6,7 +6,7 @@ import ovos_plugin_manager.utils as utils
 
 
 class TestFindPluginsDebugLog(unittest.TestCase):
-    def test_loaded_entry_point_logged(self):
+    def test_loaded_entry_point_is_not_logged(self):
         class EP:
             name = "fake"
 
@@ -18,7 +18,7 @@ class TestFindPluginsDebugLog(unittest.TestCase):
                 patch.object(utils.LOG, "debug",
                              lambda m, *a, **k: calls.append(m)):
             self.assertEqual(list(utils.find_plugins("ovos.plugin.tts")), ["fake"])
-        self.assertEqual(calls, ["Loaded plugin entry point fake"])
+        self.assertEqual(calls, [])
 
 
 if __name__ == "__main__":
