@@ -22,6 +22,7 @@ from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
 | `skill_id` | `Optional[str]` | ID of the skill that owns the handler. |
 | `utterance` | `Optional[str]` | Original utterance that triggered the match. |
 | `updated_session` | `Optional[Session]` | Modified session state (if the plugin changes session). |
+| `lang` | `Optional[str]` | BCP-47 tag of the utterance that produced the match. The pipeline plugin sets it to the language that the match was performed in (OVOS-PIPELINE-1 §4.1). `None` when the plugin did not set it. |
 
 ---
 
