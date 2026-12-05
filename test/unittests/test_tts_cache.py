@@ -19,6 +19,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from queue import Queue
 from unittest.mock import MagicMock, patch
 
 from ovos_plugin_manager.utils.tts_cache import (
@@ -289,6 +290,154 @@ class TestCurateCache(unittest.TestCase):
         """_delete_oldest with empty entries returns empty list."""
         result = _delete_oldest(iter([]), 1000)
         self.assertEqual(result, [])
+
+
+class TestPersistThreshOnCacheHits(unittest.TestCase):
+    """Cache hits in TTS.synth count toward persist_thresh."""
+
+    def _tts(self, **config):
+        from ovos_plugin_manager.templates.tts import TTS, TTSContext
+
+        class FakeTTS(TTS):
+            calls = 0
+
+            def get_tts(self, sentence, wav_file, **kwargs):
+                FakeTTS.calls += 1
+                Path(wav_file).write_bytes(b"audio")
+                return wav_file, [("a", 0.1)]
+
+        root = Path(tempfile.mkdtemp())
+        self.tmp, self.persistent = root / "tmp", root / "persistent"
+        for target, value in (("get_tmp_cache_dir", str(self.tmp)),
+                              ("get_xdg_cache_save_path", str(self.persistent))):
+            patcher = patch(f"ovos_plugin_manager.utils.tts_cache.{target}",
+                            lambda *_, v=value: v)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        TTSContext._caches.clear()
+        self.addCleanup(TTSContext._caches.clear)
+        self.persistent_files = lambda: sorted(
+            p.suffix for p in self.persistent.rglob("*") if p.is_file())
+        return FakeTTS(config={"module": "fake", **config}, audio_ext="wav")
+
+    def test_files_move_at_threshold(self) -> None:
+        tts = self._tts(persist_cache=True, persist_thresh=3)
+        tts.synth("hello")
+        tts.synth("hello")
+        self.assertEqual(self.persistent_files(), [])
+        tts.synth("hello")
+        self.assertEqual(self.persistent_files(), [".pho", ".wav"])
+        self.assertEqual(len(list(self.tmp.rglob("*.wav"))), 1)
+        for _ in range(2):
+            audio, phonemes = tts.synth("hello")
+        self.assertTrue(audio.path.is_file())
+        self.assertEqual(audio.path.read_bytes(), b"audio")
+        self.assertIn(self.persistent, audio.path.parents)
+        self.assertEqual(phonemes, [["a", 0.1]])
+        self.assertEqual(type(tts).calls, 1)
+
+    def test_threshold_one_persists_on_first_synth(self) -> None:
+        for thresh in (0, 1):
+            tts = self._tts(persist_cache=True, persist_thresh=thresh)
+            tts.synth("hello")
+            self.assertEqual(self.persistent_files(), [".pho", ".wav"])
+            tts.synth("hello")
+            self.assertEqual(self.persistent_files(), [".pho", ".wav"])
+
+    def test_persist_cache_off_keeps_temporary(self) -> None:
+        tts = self._tts(persist_cache=False, persist_thresh=2)
+        for _ in range(5):
+            tts.synth("hello")
+        self.assertEqual(self.persistent_files(), [])
+        self.assertEqual(len(list(self.tmp.rglob("*.wav"))), 1)
+
+    def test_cache_disabled_synthesizes_every_time(self) -> None:
+        tts = self._tts(persist_cache=True, persist_thresh=2, enable_cache=False)
+        for _ in range(3):
+            tts.synth("hello")
+        self.assertEqual(type(tts).calls, 3)
+        # define_audio_file counts each synthesis: the second one is persistent
+        self.assertEqual(self.persistent_files(), [".wav"])
+
+
+    def test_queued_paths_stay_valid(self) -> None:
+        from ovos_plugin_manager.templates.tts import TTS
+        tts = self._tts(persist_cache=True, persist_thresh=3)
+        TTS.queue = Queue()
+        for _ in range(5):
+            tts.execute("hello", ident="s")
+        paths = [TTS.queue.get_nowait()[0] for _ in range(5)]
+        for path in paths:
+            self.assertEqual(Path(path).read_bytes(), b"audio")
+        self.assertEqual(sum(self.persistent in Path(p).parents for p in paths), 3)
+
+    def test_curate_keeps_entry_that_moved(self) -> None:
+        tts = self._tts(persist_cache=True, persist_thresh=2)
+        tts.synth("hello")
+        tts.synth("hello")
+        from ovos_plugin_manager.templates.tts import TTSContext
+        cache = next(iter(TTSContext._caches.values()))
+        temp_wav = next(self.tmp.rglob("*.wav"))
+        with patch("ovos_plugin_manager.utils.tts_cache.curate_cache",
+                   return_value=[str(temp_wav)]):
+            cache.curate()
+        audio, _ = tts.synth("hello")
+        self.assertIn(self.persistent, audio.path.parents)
+        self.assertEqual(type(tts).calls, 1)
+        cache.clear()
+        self.assertTrue(audio.path.is_file())
+
+    def test_concurrent_hits(self) -> None:
+        import threading
+        for _ in range(50):
+            tts = self._tts(persist_cache=True, persist_thresh=3)
+            tts.synth("hello")
+            tts.synth("hello")
+            barrier, errors, paths = threading.Barrier(8), [], []
+
+            def hit():
+                try:
+                    barrier.wait(5)
+                    paths.append(tts.synth("hello")[0].path)
+                except Exception as e:  # noqa
+                    errors.append(e)
+
+            threads = [threading.Thread(target=hit) for _ in range(8)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(10)
+            self.assertEqual(errors, [])
+            self.assertEqual(type(tts).calls, 1)
+            self.assertEqual(list(self.persistent.rglob("*.part")), [])
+            self.assertTrue(all(p.is_file() for p in paths))
+            self.assertEqual(self.persistent_files(), [".pho", ".wav"])
+
+    def test_copy_failure_keeps_temporary_and_retries(self) -> None:
+        import shutil
+        real_copy = shutil.copy2
+        for failing in (".pho", ".wav"):
+            tts = self._tts(persist_cache=True, persist_thresh=2)
+            tts.synth("hello")
+
+            def copy(src, dst, failing=failing):
+                if str(dst).endswith(failing + ".part"):
+                    Path(dst).write_bytes(b"par")
+                    raise OSError("disk full")
+                return real_copy(src, dst)
+
+            with patch("ovos_plugin_manager.utils.tts_cache.shutil.copy2", copy):
+                audio, _ = tts.synth("hello")
+            self.assertEqual(audio.path.read_bytes(), b"audio")
+            self.assertIn(self.tmp, audio.path.parents)
+            self.assertEqual(list(self.persistent.rglob("*.part")), [])
+            # audio persistent means the entry is complete
+            self.assertEqual(self.persistent_files(),
+                             [] if failing == ".pho" else [".pho"])
+            audio, phonemes = tts.synth("hello")
+            self.assertIn(self.persistent, audio.path.parents)
+            self.assertEqual(self.persistent_files(), [".pho", ".wav"])
+            self.assertEqual(phonemes, [["a", 0.1]])
 
 
 if __name__ == "__main__":

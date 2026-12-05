@@ -3,6 +3,7 @@ import json
 import os
 from os.path import join, isdir
 import shutil
+import threading
 from pathlib import Path
 from stat import S_ISREG, ST_MTIME, ST_MODE, ST_SIZE
 
@@ -183,6 +184,7 @@ class TextToSpeechCache:
         # only persist if utterance is spoken >= N times
         self.persist_thresh = self.config.get("persist_thresh", 1)
         self._sentence_count = {}
+        self._lock = threading.Lock()
         self.load_persistent_cache()
 
     def __contains__(self, sha):
@@ -239,7 +241,11 @@ class TextToSpeechCache:
             LOG.info("Nothing to curate")
             return
         for path in files_removed:
-            self.cached_sentences.pop(hash_from_path(Path(path)), None)
+            sentence_hash = hash_from_path(Path(path))
+            entry = self.cached_sentences.get(sentence_hash)
+            # an entry that moved to the persistent cache no longer uses the file
+            if entry and Path(path) in (f.path for f in entry if f is not None):
+                del self.cached_sentences[sentence_hash]
 
     def define_audio_file(self, sentence_hash: str, persistent=False) -> AudioFile:
         """Build an instance of an object representing an audio file."""
@@ -261,6 +267,43 @@ class TextToSpeechCache:
         else:
             phoneme_file = PhonemeFile(self.temporary_cache_dir, sentence_hash)
         return phoneme_file
+
+    def count_use(self, sentence_hash: str):
+        """Count a use of a cached sentence; copy its files to the persistent cache at `persist_thresh`.
+
+        The temporary files stay, because earlier results can still name them.
+        The entry changes to the persistent paths only when every copy succeeded.
+        """
+        if not self.persist:
+            return
+        with self._lock:
+            audio_file, phoneme_file = self.cached_sentences[sentence_hash]
+            if audio_file.path.parent == self.persistent_cache_dir:
+                return
+            count = self._sentence_count.get(sentence_hash, 0) + 1
+            self._sentence_count[sentence_hash] = count
+            if count < self.persist_thresh:
+                return
+            cached_files = [f for f in (phoneme_file, audio_file) if f is not None]
+            try:
+                targets = [self._copy_to_persistent(f) for f in cached_files]
+            except OSError:
+                LOG.exception(f"Failed to copy {sentence_hash} to the persistent TTS cache")
+                return
+            for cached_file, target in zip(cached_files, targets):
+                cached_file.path = target
+
+    def _copy_to_persistent(self, cached_file) -> Path:
+        """Copy a cache file to the persistent directory; a failure leaves no partial file."""
+        target = self.persistent_cache_dir / cached_file.name
+        partial = target.with_name(target.name + ".part")
+        try:
+            shutil.copy2(cached_file.path, partial)
+            os.replace(partial, target)
+        except OSError:
+            partial.unlink(missing_ok=True)
+            raise
+        return target
 
     def _should_persist(self, sentence_hash: str):
         if self.persist:
