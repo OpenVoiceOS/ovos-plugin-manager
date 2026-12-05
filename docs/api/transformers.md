@@ -118,7 +118,6 @@ matched intent (e.g. perform NER).
 
 Modify or augment the `IntentHandlerMatch` before it is dispatched to the skill.
 `intent.lang` is the language that the match was performed in. When it is `None`, the plugin did not state the language.
-`intent.lang` is `None` when the producer did not set it.
 
 ---
 
