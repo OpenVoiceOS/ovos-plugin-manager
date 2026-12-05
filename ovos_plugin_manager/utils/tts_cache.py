@@ -255,7 +255,8 @@ class TextToSpeechCache:
 
     def define_phoneme_file(self, sentence_hash: str, persistent=False) -> PhonemeFile:
         """Build an instance of an object representing an phoneme file."""
-        if persistent or self._should_persist(sentence_hash):
+        # the audio file of the same utterance already counted it
+        if persistent or (self.persist and self._sentence_count.get(sentence_hash, 0) >= self.persist_thresh):
             phoneme_file = PhonemeFile(self.persistent_cache_dir, sentence_hash)
         else:
             phoneme_file = PhonemeFile(self.temporary_cache_dir, sentence_hash)
