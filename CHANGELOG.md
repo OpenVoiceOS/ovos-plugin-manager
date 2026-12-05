@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.2.0a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.0a3) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.0a2...3.2.0a3)
+
+**Merged pull requests:**
+
+- docs: timeless wording for the control panel api\_version [\#500](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/500) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- feat: ControlPanelPage template for opm.control\_panel.page [\#489](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/489) ([andlo](https://github.com/andlo))
+
 ## [3.2.0a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.0a2) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.0a1...3.2.0a2)
@@ -299,17 +308,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.3.0a1...2.4.0a1)
 
-**Merged pull requests:**
-
-- feat: add OptionMatcherEngine plugin type  [\#379](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/379) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.3.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.3.0a1) (2026-03-18)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.2.3a1...2.3.0a1)
-
-**Merged pull requests:**
-
-- chore: Add comprehensive API documentation  and unit tests for plugin systems [\#376](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/376) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.2.3a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.2.3a1) (2026-01-30)
 
