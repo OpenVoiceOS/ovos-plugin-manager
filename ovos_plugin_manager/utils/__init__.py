@@ -201,9 +201,8 @@ def find_plugins(plug_type: PluginTypes = None) -> dict:
     for plug in plugs:
         for entry_point in _iter_entrypoints(plug):
             try:
+                # no log here: the skill manager calls this in a loop
                 entrypoints[entry_point.name] = entry_point.load()
-                if entry_point.name not in entrypoints:
-                    LOG.debug(f"Loaded plugin entry point {entry_point.name}")
             except Exception as e:
                 if entry_point not in find_plugins._errored:
                     find_plugins._errored.append(entry_point)
