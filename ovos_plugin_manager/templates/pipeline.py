@@ -18,12 +18,14 @@ class IntentHandlerMatch:
         match_data (Optional[Dict]): Additional data provided by the intent match.
         skill_id (Optional[str]): The skill this handler belongs to.
         utterance (Optional[str]): The original utterance triggering the intent.
+        lang (Optional[str]): BCP-47 tag of the utterance that produced the match. The orchestrator sets it before the intent transformers run. None when the producer did not set it.
     """
     match_type: str
     match_data: Optional[Dict] = None
     skill_id: Optional[str] = None
     utterance: Optional[str] = None
     updated_session: Optional[Session] = None
+    lang: Optional[str] = None
 
 
 class PipelinePlugin:

@@ -309,3 +309,110 @@ class TestIntentHandlerMatchFields(unittest.TestCase):
         m = IntentHandlerMatch(match_type="x:stop", skill_id="x")
         self.assertEqual(m.match_type, "x:stop")
         self.assertEqual(m.skill_id, "x")
+
+
+class TestIntentHandlerMatchLang(unittest.TestCase):
+    """`lang` is the last field, so every construction form in use keeps its meaning."""
+
+    def test_lang_defaults_to_none_in_every_construction_form(self):
+        from ovos_bus_client.session import Session
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        sess = Session("s1")
+        forms = [
+            IntentHandlerMatch("skill:intent"),
+            IntentHandlerMatch("skill:intent", {"k": 1}, "skill", "hello", sess),
+            IntentHandlerMatch(match_type="skill:intent"),
+            IntentHandlerMatch(match_type="skill:intent", utterance="hello"),
+            IntentHandlerMatch(match_type="skill:intent", match_data={"k": 1},
+                               skill_id="skill", utterance="hello"),
+            IntentHandlerMatch(match_type="skill:intent", match_data={"k": 1},
+                               skill_id="skill", utterance="hello", updated_session=sess),
+            IntentHandlerMatch(**{"match_type": "skill:intent", "skill_id": "skill"}),
+        ]
+        for m in forms:
+            self.assertIsNone(m.lang)
+
+    def test_positional_arguments_keep_their_fields(self):
+        from ovos_bus_client.session import Session
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        sess = Session("s1")
+        m = IntentHandlerMatch("skill:intent", {"k": 1}, "skill", "hello", sess)
+        self.assertEqual(m.match_type, "skill:intent")
+        self.assertEqual(m.match_data, {"k": 1})
+        self.assertEqual(m.skill_id, "skill")
+        self.assertEqual(m.utterance, "hello")
+        self.assertIs(m.updated_session, sess)
+
+    def test_lang_keyword_and_sixth_positional(self):
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        self.assertEqual(IntentHandlerMatch(match_type="t", lang="pt-PT").lang, "pt-PT")
+        self.assertEqual(IntentHandlerMatch("t", None, None, None, None, "pt-PT").lang, "pt-PT")
+
+    def test_orchestrator_sets_lang_on_an_existing_match(self):
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        m = IntentHandlerMatch(match_type="t", utterance="olá")
+        m.lang = "pt-PT"
+        self.assertEqual(m.lang, "pt-PT")
+
+    def test_field_order(self):
+        import dataclasses
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        self.assertEqual([f.name for f in dataclasses.fields(IntentHandlerMatch)],
+                         ["match_type", "match_data", "skill_id", "utterance",
+                          "updated_session", "lang"])
+
+    def test_equality(self):
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        a = IntentHandlerMatch(match_type="t", match_data={"k": 1}, utterance="hello")
+        b = IntentHandlerMatch(match_type="t", match_data={"k": 1}, utterance="hello")
+        self.assertEqual(a, b)
+        self.assertEqual(a, IntentHandlerMatch("t", {"k": 1}, None, "hello", None, None))
+        self.assertNotEqual(a, IntentHandlerMatch(match_type="t", match_data={"k": 1},
+                                                  utterance="hello", lang="pt-PT"))
+
+    def test_asdict_astuple_and_repr(self):
+        import dataclasses
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        m = IntentHandlerMatch(match_type="t", match_data={"k": 1}, skill_id="s", utterance="hello")
+        self.assertEqual(dataclasses.asdict(m),
+                         {"match_type": "t", "match_data": {"k": 1}, "skill_id": "s",
+                          "utterance": "hello", "updated_session": None, "lang": None})
+        self.assertEqual(dataclasses.astuple(m)[:5], ("t", {"k": 1}, "s", "hello", None))
+        self.assertEqual(repr(m),
+                         "IntentHandlerMatch(match_type='t', match_data={'k': 1}, skill_id='s', "
+                         "utterance='hello', updated_session=None, lang=None)")
+
+    def test_replace_keeps_lang(self):
+        import dataclasses
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        m = IntentHandlerMatch(match_type="t", match_data={}, lang="pt-PT")
+        enriched = dataclasses.replace(m, match_data={"slot": "v"})
+        self.assertEqual(enriched.lang, "pt-PT")
+        self.assertEqual(enriched.match_data, {"slot": "v"})
+        self.assertIsNone(dataclasses.replace(IntentHandlerMatch("t"), utterance="x").lang)
+
+
+class TestIntentTransformerSeesMatchLang(unittest.TestCase):
+    def test_transformer_reads_lang_from_the_match(self):
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        from ovos_plugin_manager.templates.transformers import IntentTransformer
+        from ovos_plugin_manager.transformer_services import IntentTransformersService
+
+        seen = []
+
+        class Reader(IntentTransformer):
+            def transform(self, intent):
+                seen.append(intent.lang)
+                intent.match_data["lang_used"] = intent.lang
+                return intent
+
+        with patch.object(IntentTransformersService, "plugin_finder",
+                          staticmethod(lambda: {})):
+            service = IntentTransformersService(config={})
+        service.loaded_plugins["reader"] = Reader("reader", priority=10, config={"x": 1})
+        match = IntentHandlerMatch(match_type="skillA:foo", match_data={},
+                                   skill_id="skillA", utterance="olá", lang="pt-PT")
+        result = service.transform(match)
+        self.assertEqual(seen, ["pt-PT"])
+        self.assertEqual(result.lang, "pt-PT")
+        self.assertEqual(result.match_data, {"lang_used": "pt-PT"})
