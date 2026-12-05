@@ -42,7 +42,7 @@ PAGE: ControlPanelPage = {
 
 | Field | Required | What it is |
 |---|---|---|
-| `api_version` | yes | The version of the page contract the page is written for (now `1`). |
+| `api_version` | yes | The version of the page contract the page is written for (`1`). |
 | `id` | yes | Unique, lowercase, `a-z0-9-`. |
 | `path` | yes | Where the page is served. Starts with `/`. |
 | `title` | yes | `{"key": ..., "label": ...}`: an i18n key and the English text, for the menu and window title. |
