@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.0a1) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.1.1a2...3.2.0a1)
+
+**Merged pull requests:**
+
+- feat: IntentHandlerMatch carries the utterance language [\#495](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/495) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.1.1a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.1.1a2) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.1.1a1...3.1.1a2)
@@ -306,10 +314,6 @@
 ## [2.2.2a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.2.2a1) (2026-01-29)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.2.1a5...2.2.2a1)
-
-**Merged pull requests:**
-
-- fix: deprecated import [\#372](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/372) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.2.1a5](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.2.1a5) (2026-01-29)
 
