@@ -18,7 +18,7 @@ from ovos_bus_client.session import SessionManager
 from ovos_plugin_manager.utils.tts_cache import TextToSpeechCache, hash_sentence
 from ovos_utils import classproperty
 from ovos_utils.fakebus import FakeBus
-from ovos_utils.lang import standardize_lang_tag
+from ovos_spec_tools import standardize_lang
 from ovos_utils.lang.visimes import VISIMES
 from ovos_utils.log import LOG
 from ovos_utils.metrics import Stopwatch
@@ -32,57 +32,25 @@ SSML_TAGS = re.compile(r'<[^>]*>')
 
 
 class TTSContext:
-    """
-    A context manager for handling Text-To-Speech (TTS) operations and caching.
-
-    Attributes:
-        plugin_id (str): Identifier for the TTS plugin being used.
-        lang (str): Language code for the TTS operation.
-        voice (str): Identifier for the voice type in use.
-        synth_kwargs (dict): Optional dictionary containing additional keyword arguments for the TTS synthesizer.
-
-    Class Attributes:
-        _caches (dict): A class-level dictionary acting as a cache store for different TTS contexts.
-    """
+    """Plugin, language and voice of one TTS request; it owns the audio cache of that combination."""
 
     _caches: Dict[str, TextToSpeechCache] = {}
 
     def __init__(self, plugin_id: str, lang: str, voice: str, synth_kwargs: dict = None):
-        """
-        Initializes the TTSContext instance.
-
-        Parameters:
-            plugin_id (str): The unique identifier for the TTS plugin.
-            lang (str): The language in which the text will be synthesized.
-            voice (str): The voice model to be used for text synthesis.
-            synth_kwargs (dict, optional): Additional keyword arguments for the synthesizer.
-        """
         self.plugin_id = plugin_id
-        self.lang = standardize_lang_tag(lang)
+        self.lang = standardize_lang(lang)
         self.voice = voice
         self.synth_kwargs = synth_kwargs or {}
 
     @property
     def tts_id(self):
-        """
-        Constructs a unique identifier for the TTS context based on plugin, voice, and language.
-
-        Returns:
-            str: A unique identifier that represents the TTS context.
-        """
+        """Cache key: ``plugin_id/voice/lang``."""
         return join(self.plugin_id, self.voice, self.lang).strip("/")
 
     def get_cache(self, audio_ext="wav", cache_config=None):
-        """
-        Retrieves or creates a cache instance for the current TTS context.
+        """Return the cache of this context.
 
-        Parameters:
-            audio_ext (str, optional): The file extension for the audio files (default is 'wav').
-            cache_config (dict, optional): Configuration settings for the cache, including parameters like
-                                          minimum free percent, persistence settings, and cache directory path.
-
-        Returns:
-            TextToSpeechCache: The cache instance associated with the current TTS context.
+        `cache_config` is read only when the cache is created.
         """
         cache_config = cache_config or {
             "min_free_percent": 75,
@@ -97,19 +65,10 @@ class TTSContext:
         return self._caches[self.tts_id]
 
     def get_from_cache(self, sentence, audio_ext="wav", cache_config=None):
-        """
-        Retrieves an audio file and phoneme data from the cache, based on the input sentence.
-
-        Parameters:
-            sentence (str): The sentence for which to retrieve audio data.
-            audio_ext (str, optional): The file extension of the audio file (default is 'wav').
-            cache_config (dict, optional): Configuration settings for the cache.
-
-        Returns:
-            tuple: A tuple containing the path to the cached audio file and optionally the phoneme data.
+        """Return ``(audio_file, phonemes)`` of a cached sentence.
 
         Raises:
-            FileNotFoundError: If the sentence is not found in the cache.
+            FileNotFoundError: the sentence is not in the cache.
         """
         sentence_hash = hash_sentence(sentence)
         phonemes = None
@@ -129,38 +88,20 @@ class TTSContext:
 
 
 class TTS:
-    """TTS abstract class to be implemented by all TTS engines.
-
-    It aggregates the minimum required parameters and exposes
-    ``execute(sentence)`` and ``validate_ssml(sentence)`` functions.
-
-    Attributes:
-        queue (Queue): A queue for managing TTS playback tasks.
-        playback (PlaybackThread): The playback thread used for TTS audio output.
+    """Base class of all TTS engines.
 
     Args:
-        lang (str): The language code for the TTS engine.
-        config (dict): Configuration settings for the specific TTS engine.
-        validator (TTSValidator): Validator used to verify proper installation.
-        audio_ext (str): The default audio file extension (default is 'wav').
-        phonetic_spelling (bool): Whether to spell certain words phonetically.
-        ssml_tags (list): Supported SSML properties (e.g., ['speak', 'prosody']).
+        config (dict): engine configuration
+        validator (TTSValidator): checks the installation
+        audio_ext (str): extension of the synthesized files
+        phonetic_spelling (bool): apply the ``locale/<lang>/phonetic_spellings.txt`` replacements
+        ssml_tags (list): supported SSML tags, e.g. ['speak', 'prosody']
     """
     queue = None
     playback = None
 
     def __init__(self, config=None, validator=None,
                  audio_ext='wav', phonetic_spelling=True, ssml_tags=None):
-        """
-        Initializes the TTS engine with specified parameters.
-
-        Args:
-            config (dict): Configuration settings for the TTS engine.
-            validator (TTSValidator): Validator for verifying installation.
-            audio_ext (str): Default audio file extension (default is 'wav').
-            phonetic_spelling (bool): Whether to use phonetic spelling (default is True).
-            ssml_tags (list): Supported SSML tags (default is None).
-        """
         self.log_timestamps = False
         self.root_dir = os.path.dirname(os.path.abspath(sys.modules[self.__module__].__file__))
         self.config = config or {}
@@ -191,22 +132,17 @@ class TTS:
 
     @property
     def lang(self):
-        return standardize_lang_tag(self._lang or \
+        return standardize_lang(self._lang or \
                                     self.config.get("lang") or \
                                     SessionManager.get().lang)
     @lang.setter
     def lang(self, val):
         # backwards compat
-        self._lang = standardize_lang_tag(val)
+        self._lang = standardize_lang(val)
 
     @property
     def plugin_id(self) -> str:
-        """
-        Retrieves the plugin ID for the TTS engine.
-
-        Returns:
-            str: The plugin ID associated with the TTS engine.
-        """
+        """Entry point name of this engine; found by class when the factory did not set it."""
         if not self._plugin_id:
             from ovos_plugin_manager.tts import find_tts_plugins
             for tts_id, clazz in find_tts_plugins().items():
@@ -226,22 +162,13 @@ class TTS:
     @classproperty
     @abc.abstractmethod
     def available_languages(cls) -> Set[str]:
-        """Return languages supported by this TTS implementation in this state
-        This property should be overridden by the derived class to advertise
-        what languages that engine supports.
-        Returns:
-            set: A set of supported language codes.
-        """
+        """Languages that this engine supports; engines override it."""
 
     @abc.abstractmethod
     def get_tts(self, sentence, wav_file, lang=None, voice=None):
-        """Abstract method that a tts implementation needs to implement.
+        """Synthesize `sentence` into `wav_file`.
 
-        Args:
-            sentence (str): The input sentence to synthesize.
-            wav_file (str): The output file path for the synthesized audio.
-            lang (str, optional): The requested language (defaults to self.lang).
-            voice (str, optional): The requested voice (defaults to self.voice).
+        `lang` and `voice` default to the ones of the engine.
 
         Returns:
             tuple: (wav_file, phoneme)
@@ -249,28 +176,20 @@ class TTS:
         return "", None
 
     def preprocess_sentence(self, sentence: str) -> List[str]:
-        """Default preprocessing is a sentence_tokenizer,
-        ie. splits the utterance into sub-sentences using quebra_frases
+        """Split an utterance into the chunks to synthesize.
 
-        This method can be overridden to create chunks suitable to the
-        TTS engine in question.
-
-        Arguments:
-            sentence (str): sentence to preprocess
-
-        Returns:
-            list: list of sentence parts
+        The split is by sentence when ``sentence_tokenize`` is set in the config; engines can override it.
         """
         if self.config.get("sentence_tokenize"):  # TODO default to True on next major release
-            return quebra_frases.sentence_tokenize(sentence)
+            try:
+                return quebra_frases.sentence_tokenize(sentence)
+            except Exception:
+                LOG.warning("quebra_frases.sentence_tokenize failed, falling back to newline split")
+                return sentence.split("\n")
         return [sentence]
 
     def modify_tag(self, tag):
-        """Override to modify each supported ssml tag.
-
-        Arguments:
-            tag (str): SSML tag to check and possibly transform.
-        """
+        """Hook to rewrite a supported SSML tag before synthesis."""
         return tag
 
     def handle_metric(self, metadata=None):
@@ -288,27 +207,14 @@ class TTS:
     # SSML helpers
     @staticmethod
     def remove_ssml(text):
-        """Removes SSML tags from a string.
-
-        Arguments:
-            text (str): input string
-
-        Returns:
-            str: input string stripped from tags.
-        """
-        return re.sub('<[^>]*>', '', text).replace('  ', ' ')
+        """Remove all SSML tags from `text`."""
+        return SSML_TAGS.sub('', text).replace('  ', ' ')
 
     @staticmethod
     def format_speak_tags(sentence: str, include_tags: bool = True) -> str:
-        """
-        Cleans up SSML tags for speech synthesis and ensures the phrase is
-        wrapped in 'speak' tags and any excluded text is
-        removed.
-        Args:
-            sentence: Input sentence to be spoken
-            include_tags: Flag to include <speak> tags in returned string
-        Returns:
-            Cleaned sentence to pass to TTS
+        """Wrap `sentence` in one ``<speak>`` pair and remove the text outside it.
+
+        With `include_tags=False` the pair itself is not in the result.
         """
         # Wrap sentence in speak tag if no tags present
         if "<speak>" not in sentence and "</speak>" not in sentence:
@@ -335,53 +241,33 @@ class TTS:
         if include_tags:
             return to_speak
         else:
-            return to_speak.lstrip("<speak>").rstrip("</speak>")
+            return to_speak.removeprefix("<speak>").removesuffix("</speak>")
 
     def validate_ssml(self, utterance):
-        """Check if engine supports ssml, if not remove all tags.
+        """Remove the SSML tags that the engine does not support."""
 
-        Remove unsupported / invalid tags
-
-        Arguments:
-            utterance (str): Sentence to validate
-
-        Returns:
-            str: validated_sentence
-        """
-
-        # Validate speak tags
         if not self.ssml_tags or "speak" not in self.ssml_tags:
-            self.format_speak_tags(utterance, False)
-        elif self.ssml_tags and "speak" in self.ssml_tags:
-            self.format_speak_tags(utterance)
+            utterance = self.format_speak_tags(utterance, False)
+        elif "<speak>" in utterance or "</speak>" in utterance:
+            # normalize speak tags that are present, never inject them
+            utterance = self.format_speak_tags(utterance)
 
-        # if ssml is not supported by TTS engine remove all tags
         if not self.ssml_tags:
             return self.remove_ssml(utterance)
 
-        # find ssml tags in string
-        tags = SSML_TAGS.findall(utterance)
-
-        for tag in tags:
+        for tag in SSML_TAGS.findall(utterance):
             if any(supported in tag for supported in self.ssml_tags):
                 utterance = utterance.replace(tag, self.modify_tag(tag))
             else:
-                # remove unsupported tag
                 utterance = utterance.replace(tag, "")
 
-        # return text with supported ssml tags only
         return utterance.replace("  ", " ")
 
     # init helpers
     def init(self, bus, playback):
-        """ Connects TTS object to PlaybackQueue in ovos-audio.
+        """Connect the engine to the playback queue of ovos-audio.
 
-        This method needs to be called in order for self.execute to do anything
-
-        not needed if using get_tts / synth  methods directly as intended in standalone usage
-
-        Arguments:
-            bus:    OpenVoiceOS messagebus connection
+        `execute` needs it; `get_tts` and `synth` do not.
         """
         self.bus = bus or FakeBus()
         if playback is None:
@@ -391,13 +277,6 @@ class TTS:
         self.add_metric({"metric_type": "tts.setup"})
 
     def _init_playback(self, playback):
-        """
-        Initializes the playback functionality for the TTS engine.
-
-        Args:
-            playback: PlaybackThread instance.
-        """
-
         TTS.playback = playback
         TTS.playback.set_bus(self.bus)
         if not TTS.playback.enclosure:
@@ -407,14 +286,9 @@ class TTS:
             TTS.playback.start()
 
     def load_spellings(self, config=None) -> Dict[str, dict]:
-        """
-        Loads phonetic spellings of words as a dictionary.
+        """Load the ``locale/<lang>/phonetic_spellings.txt`` files as ``{lang: {word: spelling}}``.
 
-        Args:
-            config (dict, optional): Configuration settings.
-
-        Returns:
-            dict: A dictionary of phonetic spellings.
+        `config` is deprecated and unused.
         """
         if config:
             LOG.warning("config argument is deprecated and unused!")
@@ -436,12 +310,7 @@ class TTS:
 
     ## execution events
     def add_metric(self, metadata=None):
-        """
-        Wraps handle_metric to catch exceptions and log timestamps.
-
-        Args:
-            metadata (dict, optional): Additional metadata for the metric.
-        """
+        """Call `handle_metric`; log its exceptions and, when configured, the timestamps."""
         try:
             self.handle_metric(metadata)
             if self.log_timestamps:
@@ -455,22 +324,15 @@ class TTS:
         self.add_metric({"metric_type": "tts.start"})
 
     def end_audio(self, listen=False):
-        """Helper cleanup function for child classes to call in execute().
-
-        Arguments:
-            listen (bool): DEPRECATED: indication if listening trigger should be sent.
-        """
+        """Helper for child classes to call in execute(); `listen` is deprecated and unused."""
         self.add_metric({"metric_type": "tts.end"})
         self.stopwatch.stop()
 
     def execute(self, sentence, ident=None, listen=False, **kwargs):
-        """Convert sentence to speech, preprocessing out unsupported ssml
-
-        The method caches results if possible using the hash of the
-        sentence.
+        """Synthesize `sentence` and queue it for playback.
 
         Arguments:
-            sentence: (str) Sentence to be spoken
+            sentence: (str) text to speak; unsupported SSML is removed
             ident: (str) session_id from Message
             listen: (bool) True if listen should be triggered at the end
                     of the utterance.
@@ -490,16 +352,6 @@ class TTS:
                     spelled = self.spellings[lang][word.lower()]
                     sentence = sentence.replace(word, spelled)
         return sentence
-
-    def _get_visemes(self, phonemes, sentence, ctxt):
-        # get visemes/mouth movements
-        viseme = []
-        if phonemes:
-            viseme = self.viseme(phonemes)
-        if not viseme:
-            # Debug level because this is expected in default installs
-            LOG.debug(f"no mouth movements available! unknown visemes for {sentence}")
-        return viseme
 
     def _get_ctxt(self, kwargs=None) -> TTSContext:
         """create a TTSContext from arbitrary kwargs passed to synth/execute methods
@@ -530,18 +382,15 @@ class TTS:
                           synth_kwargs=kwargs)
 
     def _execute(self, sentence, ident, listen, preprocess=True, **kwargs):
-        # get request specific synth params
         ctxt = self._get_ctxt(kwargs)
 
         if preprocess:
-            # pre-process
             sentence = self._replace_phonetic_spellings(sentence, ctxt.lang)
             chunks = self.preprocess_sentence(sentence)
             # Apply the listen flag to the last chunk, set the rest to False
             chunks = [(chunks[i], listen if i == len(chunks) - 1 else False)
                       for i in range(len(chunks))]
 
-            # metrics timing callback
             self.add_metric({"metric_type": "tts.preprocessed",
                              "n_chunks": len(chunks)})
         else:
@@ -551,56 +400,42 @@ class TTS:
                   dig_for_message() or \
                   Message("speak", context={"session": {"session_id": ident}})
 
-        # synth -> queue for playback
         for sentence, l in chunks:
-            # load from cache or synth + cache
             audio_file, phonemes = self.synth(sentence, ctxt)
 
-            # get visemes/mouth movements
-            viseme = self._get_visemes(phonemes, sentence, ctxt)
+            viseme = self.viseme(phonemes) if phonemes else []
+            if not viseme:
+                # expected in default installs
+                LOG.debug(f"no mouth movements available! unknown visemes for {sentence}")
 
             # update message info with the utterance chunk
             # this allows ovos-audio to know which text segment is currently playing
             message.data["utterance"] = sentence
 
-            # queue audio for playback
             TTS.queue.put(
                 (str(audio_file), viseme, l, ctxt.tts_id, message)
             )
 
-            # metrics timing callback
             self.add_metric({"metric_type": "tts.queued"})
 
     def synth(self, sentence, ctxt: TTSContext = None, **kwargs):
-        """
-        Synthesizes speech for the given sentence. wraps get_tts
+        """Return ``(audio_file, phonemes)`` for `sentence`, from the cache or from `get_tts`.
 
-        sentence will be read/saved to cache
-
-        Args:
-            sentence (str): The sentence to synthesize.
-            ctxt (TTSContext): The TTS context.
-            **kwargs: Additional synth arguments for get_tts.
-
-        Returns:
-            tuple: A tuple containing the path to the synthesized audio file and phoneme data.
+        `kwargs` are read only when `ctxt` is not given.
         """
         self.add_metric({"metric_type": "tts.synth.start"})
         sentence_hash = hash_sentence(sentence)
 
-        # parse kwargs for this TTS request
         ctxt = ctxt or self._get_ctxt(kwargs)
         cache = ctxt.get_cache(self.audio_ext, self.config)
 
-        # load from cache
         if self.enable_cache and sentence_hash in cache:
+            cache.count_use(sentence_hash)
             audio, phonemes = ctxt.get_from_cache(sentence, cache)
             self.add_metric({"metric_type": "tts.synth.finished", "cache": True})
             return audio, phonemes
 
-        # synth + cache
         audio = cache.define_audio_file(sentence_hash)
-        # ensure cache dir exists
         base_dir = os.path.dirname(str(audio))
         if base_dir:  # handle empty string
             os.makedirs(base_dir, exist_ok=True)
@@ -608,23 +443,15 @@ class TTS:
                                             **ctxt.synth_kwargs)
         self.add_metric({"metric_type": "tts.synth.finished"})
 
-        # cache sentence + phonemes
         if self.enable_cache:
             self._cache_sentence(sentence, ctxt.lang, audio, cache,
                                  phonemes, sentence_hash)
         return audio, phonemes
 
     def viseme(self, phonemes):
-        """Create visemes from phonemes.
+        """Convert a string of ``phoneme:duration`` pairs to a list of ``(viseme, duration)``.
 
-        May be implemented to convert TTS phonemes into OpenVoiceOS mouth
-        visuals.
-
-        Arguments:
-            phonemes (str): String with phoneme data
-
-        Returns:
-            list: visemes
+        Engines can override it. Returns None when there are no visemes.
         """
         visimes = []
         if phonemes:
@@ -642,15 +469,7 @@ class TTS:
 
     ## cache
     def _cache_phonemes(self, sentence, lang: str, cache: TextToSpeechCache = None, phonemes=None, sentence_hash=None):
-        """
-        Caches phonemes for the given sentence.
-
-        Args:
-            sentence (str): The sentence to cache phonemes for.
-            cache (TextToSpeechCache): The cache instance.
-            phonemes (str, optional): The phonemes for the sentence.
-            sentence_hash (str, optional): The hash of the sentence.
-        """
+        """Save `phonemes` to the cache; return the phoneme file, or None when there are none."""
         sentence_hash = sentence_hash or hash_sentence(sentence)
         if phonemes:
             phoneme_file = cache.define_phoneme_file(sentence_hash)
@@ -659,18 +478,8 @@ class TTS:
         return None
 
     def _cache_sentence(self, sentence, lang: str, audio_file, cache, phonemes=None, sentence_hash=None):
-        """
-        Caches the sentence along with associated audio and phonemes.
-
-        Args:
-            sentence (str): The sentence to cache.
-            audio_file (AudioFile): The audio file associated with the sentence.
-            cache (TextToSpeechCache): The cache instance.
-            phonemes (str, optional): The phonemes for the sentence.
-            sentence_hash (str, optional): The hash of the sentence.
-        """
+        """Register the audio file and its phonemes in the cache."""
         sentence_hash = sentence_hash or hash_sentence(sentence)
-        # RANT: why do you hate strings ChrisV?
         if isinstance(audio_file.path, str):
             audio_file.path = Path(audio_file.path)
         pho_file = self._cache_phonemes(sentence, lang, cache, phonemes, sentence_hash)
@@ -683,7 +492,7 @@ class TTS:
         if TTS.playback:
             try:
                 TTS.playback.stop()
-            except Exception as e:
+            except Exception:
                 pass
         self.add_metric({"metric_type": "tts.stop"})
 
@@ -692,7 +501,6 @@ class TTS:
         self.stop()
 
     def __del__(self):
-        """Destructor for the TTS object."""
         self.shutdown()
 
 
@@ -775,16 +583,7 @@ class ConcatTTS(TTS):
         return wav_file
 
     def get_tts(self, sentence, wav_file, lang=None):
-        """
-            get data from tts.
-
-            Args:
-                sentence(str): Sentence to synthesize
-                wav_file(str): output file
-
-            Returns:
-                tuple: (wav_file, phoneme)
-        """
+        """Concatenate the sound files of `sentence` into `wav_file`."""
         files, phonemes = self.sentence_to_files(sentence)
         wav_file = self.concat(files, wav_file)
         return wav_file, phonemes
@@ -882,13 +681,7 @@ class StreamingTTS(TTS):
     """
 
     def init(self, bus=None, playback=None, callbacks=None):
-        """ Performs intial setup of TTS object.
-
-        Arguments:
-            bus:    OpenVoiceOS messagebus connection
-            playback: PlaybackThread
-            callbacks: StreamingTTSCallbacks
-        """
+        """Same as `TTS.init`; `callbacks` (StreamingTTSCallbacks) plays the stream."""
         super().init(bus, playback)
         self.callbacks = callbacks or StreamingTTSCallbacks(self.bus,
                                                             tts_config=self.config)
@@ -923,7 +716,6 @@ class StreamingTTS(TTS):
             super()._execute(sentence, ident, listen, **kwargs)
             return
 
-        # parse requested language for this TTS request
         ctxt = self._get_ctxt(kwargs)
         cache = ctxt.get_cache(self.audio_ext, self.config)
 
@@ -932,7 +724,6 @@ class StreamingTTS(TTS):
 
         sentence_hash = hash_sentence(sentence)
 
-        # if cached, play existing file instead
         if self.enable_cache and sentence_hash in cache:
             super()._execute(sentence, ident, listen,
                              preprocess=False, **ctxt.synth_kwargs)
@@ -949,7 +740,6 @@ class StreamingTTS(TTS):
                              if k in inspect.signature(self.stream_tts).parameters
                              and k not in ["sentence"]}
 
-        # handle streaming TTS
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         try:
