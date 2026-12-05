@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.2.2a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.2a1) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.1a1...3.2.2a1)
+
+**Closed issues:**
+
+- fix: TTS cache hits do not count toward persist\_thresh [\#501](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/501)
+
+**Merged pull requests:**
+
+- fix: count TTS cache hits toward persist\_thresh [\#504](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/504) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.2.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.1a1) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.0a3...3.2.1a1)
@@ -314,10 +326,6 @@
 ## [2.4.0a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.4.0a2) (2026-05-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.4.0a1...2.4.0a2)
-
-**Merged pull requests:**
-
-- refactor: migrate to ovos-spec-tools for language matching [\#391](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/391) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.4.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.4.0a1) (2026-03-18)
 
