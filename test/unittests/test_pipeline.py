@@ -416,3 +416,70 @@ class TestIntentTransformerSeesMatchLang(unittest.TestCase):
         self.assertEqual(seen, ["pt-PT"])
         self.assertEqual(result.lang, "pt-PT")
         self.assertEqual(result.match_data, {"lang_used": "pt-PT"})
+
+
+class TestIntentTransformersServiceKeepsLang(unittest.TestCase):
+    def _service(self, *plugins):
+        from ovos_plugin_manager.transformer_services import IntentTransformersService
+        with patch.object(IntentTransformersService, "plugin_finder",
+                          staticmethod(lambda: {})):
+            service = IntentTransformersService(config={})
+        for plugin in plugins:
+            service.loaded_plugins[plugin.name] = plugin
+        return service
+
+    def test_fresh_match_without_lang_keeps_the_received_lang(self):
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        from ovos_plugin_manager.templates.transformers import IntentTransformer
+
+        seen = []
+
+        class Rebuilder(IntentTransformer):
+            def transform(self, intent):
+                return IntentHandlerMatch(match_type=intent.match_type,
+                                          match_data={"slot": "value"},
+                                          skill_id=intent.skill_id,
+                                          utterance=intent.utterance)
+
+        class Reader(IntentTransformer):
+            def transform(self, intent):
+                seen.append(intent.lang)
+                return intent
+
+        service = self._service(Rebuilder("rebuilder", priority=10, config={"x": 1}),
+                                Reader("reader", priority=90, config={"x": 1}))
+        self.assertEqual([p.name for p in service.plugins], ["rebuilder", "reader"])
+        original = IntentHandlerMatch(match_type="skillA:foo", match_data={},
+                                      skill_id="skillA", utterance="olá", lang="pt-PT")
+        result = service.transform(original)
+        self.assertEqual(seen, ["pt-PT"])
+        self.assertEqual(result.lang, "pt-PT")
+        self.assertEqual(result.match_data, {"slot": "value"})
+
+    def test_lang_set_by_a_transformer_is_kept(self):
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        from ovos_plugin_manager.templates.transformers import IntentTransformer
+
+        class Retagger(IntentTransformer):
+            def transform(self, intent):
+                return IntentHandlerMatch(match_type=intent.match_type,
+                                          match_data=intent.match_data,
+                                          skill_id=intent.skill_id,
+                                          utterance=intent.utterance, lang="pt-BR")
+
+        service = self._service(Retagger("retagger", priority=50, config={"x": 1}))
+        original = IntentHandlerMatch(match_type="skillA:foo", match_data={},
+                                      skill_id="skillA", utterance="olá", lang="pt-PT")
+        self.assertEqual(service.transform(original).lang, "pt-BR")
+
+    def test_match_without_lang_stays_without_lang(self):
+        from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
+        from ovos_plugin_manager.templates.transformers import IntentTransformer
+
+        class Rebuilder(IntentTransformer):
+            def transform(self, intent):
+                return IntentHandlerMatch(match_type=intent.match_type, skill_id=intent.skill_id)
+
+        service = self._service(Rebuilder("rebuilder", priority=50, config={"x": 1}))
+        result = service.transform(IntentHandlerMatch(match_type="skillA:foo", skill_id="skillA"))
+        self.assertIsNone(result.lang)

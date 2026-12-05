@@ -119,6 +119,7 @@ matched intent (e.g. perform NER).
 Modify or augment the `IntentHandlerMatch` before it is dispatched to the skill.
 Use `intent.lang` as the language of the utterance. Do not read the session for it.
 `intent.lang` is `None` when the producer did not set it.
+A returned match with no `lang` keeps the `lang` of the match that the transformer received.
 
 ---
 
