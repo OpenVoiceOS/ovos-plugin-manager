@@ -34,6 +34,7 @@ use to expose supported-language configuration.
 |---|---|---|
 | `GUI_ADAPTER` | `opm.gui_adapter` | N/A |
 | `PIPELINE` | `opm.pipeline` | `PipelinePlugin` |
+| `CONTROL_PANEL_PAGE` | `opm.control_panel.page` | `ControlPanelPage` (a page description, not a class) |
 
 ### Language and transformers
 

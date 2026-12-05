@@ -102,6 +102,7 @@ class PluginTypes(str, Enum):
     WEB_PLAYER = "opm.media.web"
     MEDIA_PROVIDER = "opm.media.provider"  # media catalog/search providers (replace OCP search skills)
     PERSONA = "opm.plugin.persona"  # personas are a dict, they have no config because they ARE a config
+    CONTROL_PANEL_PAGE = "opm.control_panel.page"  # pages are a dict too: an ovos-control-panel page description
     AGENT_TOOLBOX = "opm.agents.toolbox"
     VOICE_CLONE = "opm.vc"
 
