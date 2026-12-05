@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.1.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.1.1a1) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.1.0a2...3.1.1a1)
+
+**Merged pull requests:**
+
+- chore: stop tracking uv.lock [\#484](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/484) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix\(media\): drop END\_OF\_MEDIA and ERROR reports without a uri [\#482](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/482) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix\(g2p\): return cumulative viseme end times from utterance2visemes [\#468](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/468) ([mikejgray](https://github.com/mikejgray))
+
 ## [3.1.0a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.1.0a2) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.1.0a1...3.1.0a2)
@@ -233,10 +243,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.5.0a1...2.6.0a1)
 
-**Closed issues:**
-
-- Incorrect sample width in 24-bit audio conversion path [\#359](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/359)
-
 **Merged pull requests:**
 
 - feat: voice-clone plugin family \(opm.vc\) [\#397](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/397) ([JarbasAl](https://github.com/JarbasAl))
@@ -301,10 +307,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.2.1a4...2.2.1a5)
 
-**Merged pull requests:**
-
-- Deprecate solver plugins [\#365](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/365) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.2.1a4](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.2.1a4) (2026-01-29)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.2.1a3...2.2.1a4)
@@ -317,33 +319,17 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.2.0...2.2.1a1)
 
-**Merged pull requests:**
-
-- chore: move 3rd party code to own file  [\#361](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/361) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.2.0](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.2.0) (2026-01-28)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.2.0a1...2.2.0)
-
-**Merged pull requests:**
-
-- Release 2.2.0a1 [\#367](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/367) ([github-actions[bot]](https://github.com/apps/github-actions))
 
 ## [2.2.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.2.0a1) (2026-01-28)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.1.1...2.2.0a1)
 
-**Merged pull requests:**
-
-- feat: introduce base class for "memory" plugins [\#363](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/363) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.1.1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.1.1) (2026-01-08)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.1.1a6...2.1.1)
-
-**Merged pull requests:**
-
-- Release 2.1.1a6 [\#360](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/360) ([github-actions[bot]](https://github.com/apps/github-actions))
 
 ## [2.1.1a6](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.1.1a6) (2026-01-08)
 
@@ -383,15 +369,15 @@
 
 ## [2.0.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.0.0a1) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...2.0.0a1)
-
-## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a2) (2025-07-22)
-
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...1.0.4a2)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...2.0.0a1)
 
 ## [1.0.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a3) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a3)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...1.0.4a3)
+
+## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a2) (2025-07-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a2)
 
 ## [1.0.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a1) (2025-06-18)
 
