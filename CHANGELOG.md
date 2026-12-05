@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.0a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.0a2) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.0a1...3.2.0a2)
+
+**Merged pull requests:**
+
+- docs: remove a repeated statement about intent.lang [\#497](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/497) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.2.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.0a1) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.1.1a2...3.2.0a1)
@@ -306,10 +314,6 @@
 ## [2.2.3a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.2.3a1) (2026-01-30)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.2.2a1...2.2.3a1)
-
-**Merged pull requests:**
-
-- fix: explicitly model streaming tokens vs sentences [\#374](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/374) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.2.2a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.2.2a1) (2026-01-29)
 
