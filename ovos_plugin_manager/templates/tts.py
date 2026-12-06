@@ -15,6 +15,7 @@ import quebra_frases
 from ovos_bus_client.apis.enclosure import EnclosureAPI
 from ovos_bus_client.message import Message, dig_for_message
 from ovos_bus_client.session import SessionManager
+from ovos_bus_client.util import get_message_lang
 from ovos_plugin_manager.utils.tts_cache import TextToSpeechCache, hash_sentence
 from ovos_utils import classproperty
 from ovos_utils.fakebus import FakeBus
@@ -355,16 +356,14 @@ class TTS:
 
     def _get_ctxt(self, kwargs=None) -> TTSContext:
         """create a TTSContext from arbitrary kwargs passed to synth/execute methods
-        takes lang from Session into account if a message is present
+        takes lang from the message if one is present (data, context, then Session)
         """
         # get request specific synth params
         kwargs = kwargs or {}
         message = kwargs.get("message") or dig_for_message()
 
-        # update kwargs from session
         if message and "lang" not in kwargs:
-            sess = SessionManager.get(message)
-            kwargs["lang"] = sess.lang
+            kwargs["lang"] = get_message_lang(message)
 
         # voice from config
         if "voice" not in kwargs:
