@@ -16,6 +16,7 @@
 
 import ast
 import inspect
+import threading
 import unittest
 from unittest.mock import MagicMock, call, patch
 
@@ -654,7 +655,7 @@ class TestStopRequestedFlagCannotGoStale(unittest.TestCase):
         backend.play()
         backend.stop()
         self.assertTrue(backend._stop_requested)
-        backend.report(PlaybackEvent.TRACK_START, uri="file://b")
+        backend.load_track("file://b")          # reports TRACK_START
         self.assertFalse(backend._stop_requested)
 
     def test_the_control_a_stop_that_took_still_reports_stopped(self):
@@ -682,6 +683,700 @@ class TestStopRequestedFlagCannotGoStale(unittest.TestCase):
         self.assertEqual(seen, [PlaybackEvent.END_OF_MEDIA])
 
 
+
+TRACK_START = PlaybackEvent.TRACK_START
+STOPPED = PlaybackEvent.STOPPED
+END_OF_MEDIA = PlaybackEvent.END_OF_MEDIA
+HELPER = "MediaBackend-late-stop"
+
+
+class _Player(MediaBackend):
+    """A backend whose player the test drives by hand.
+
+    ``stop_results`` gives the result of each ``_stop()`` call, and the last
+    one repeats: a bool, an exception to raise, or a callable to run."""
+
+    def __init__(self, *stop_results):
+        super().__init__()
+        self.stop_results = list(stop_results or (True,))
+        self.stop_threads = []
+        self.seen = []
+        self.uri = None
+        self.bind_event_reporter(
+            lambda event, **data: self.seen.append((event, data.get("uri"))))
+
+    def supported_uris(self):
+        return ["file"]
+
+    def load_track(self, uri, metadata=None):
+        self.uri = uri
+        return True
+
+    def play(self):
+        pass
+
+    def pause(self):
+        pass
+
+    def resume(self):
+        pass
+
+    def _stop(self):
+        self.stop_threads.append(threading.current_thread().name)
+        result = self.stop_results[0]
+        if len(self.stop_results) > 1:
+            self.stop_results.pop(0)
+        if isinstance(result, BaseException):
+            raise result
+        return result() if callable(result) else result
+
+    def start(self, uri):
+        self.load_track(uri)
+        self.play()
+
+    def confirm_start(self):
+        """The player reports the start, as its watcher thread does."""
+        self.report(TRACK_START, uri=self.uri)
+
+    def join_helper(self):
+        self._late_stop.join(5)
+        assert not self._late_stop.is_alive(), "the helper did not end"
+
+
+class _LegacyPlayer(_Player):
+    """A legacy AudioBackend class that shares a backend base class: it
+    does not call ``MediaBackend.__init__``."""
+
+    def __init__(self, *stop_results):
+        self.stop_results = list(stop_results)
+        self.stop_threads = []
+        self.uri = None
+        self._event_reporter = None
+        self._stop_requested = False
+
+
+class TestStopBeforeTheStart(unittest.TestCase):
+    """``stop()`` ends the current play, also when the player confirms its
+    start afterwards."""
+
+    A = "file://a"
+    B = "file://b"
+    CLOCK = "ovos_plugin_manager.templates.media.monotonic"
+
+    def test_a_late_start_is_not_forwarded_and_the_player_is_stopped_again(self):
+        """A remote player: nothing to stop at first, then it starts."""
+        player = _Player(False, True)
+        player.start(self.A)
+        self.assertFalse(player.stop())
+        player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.seen, [])
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+        self.assertTrue(player._late_stop.daemon)
+        player.report_track_end(uri=self.A)
+        self.assertEqual(player.seen, [(STOPPED, self.A)])
+
+    def test_the_first_late_start_spends_the_stop(self):
+        """A second TRACK_START is a start that nobody stopped, and a stop
+        of it that does not take leaves its end as it is."""
+        player = _Player(False, True, False)
+        player.start(self.A)
+        player.stop()
+        player.confirm_start()
+        player.join_helper()
+        player.confirm_start()
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+        self.assertFalse(player.stop())
+        player.report_track_end(uri=self.A)
+        self.assertEqual(player.seen, [(TRACK_START, self.A),
+                                       (END_OF_MEDIA, self.A)])
+
+    def test_a_late_start_inside_the_window_is_stopped(self):
+        player = _Player(False, True)
+        player.start(self.A)
+        with patch(self.CLOCK, return_value=1000.0):
+            player.stop()
+        with patch(self.CLOCK, return_value=1029.0):
+            player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.seen, [])
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+
+    def test_a_start_after_the_window_is_forwarded(self):
+        """A start request is not in flight for 31 seconds: another
+        application started the player."""
+        player = _Player(False, True)
+        player.start(self.A)
+        with patch(self.CLOCK, return_value=1000.0):
+            player.stop()
+        with patch(self.CLOCK, return_value=1031.0):
+            player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.A)])
+        self.assertEqual(player.stop_threads, ["MainThread"])
+        self.assertIsNone(player._late_stop)
+
+    def test_a_stop_of_a_started_play_leaves_nothing_pending(self):
+        """The user starts the player again from another application."""
+        player = _Player(True)
+        player.start(self.A)
+        player.confirm_start()
+        self.assertTrue(player.stop())
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.A)] * 2)
+        self.assertEqual(player.stop_threads, ["MainThread"])
+        self.assertIsNone(player._late_stop)
+
+    def test_a_stop_with_no_play_leaves_nothing_pending(self):
+        player = _Player(False)
+        self.assertFalse(player.stop())
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, None)])
+        self.assertEqual(player.stop_threads, ["MainThread"])
+
+    def test_a_stop_that_took_reports_stopped_after_a_late_start(self):
+        """A local player: the stop took, and the start event was in
+        flight."""
+        player = _Player(True, False)
+        player.start(self.A)
+        self.assertTrue(player.stop())
+        player.confirm_start()
+        player.join_helper()
+        player.report_track_end(uri=self.A)
+        self.assertEqual(player.seen, [(STOPPED, self.A)])
+
+    def test_a_stopped_report_before_the_late_start_is_not_doubled(self):
+        """``_stop()`` reports STOPPED itself, and the start report of the
+        same play comes after it."""
+        player = _Player()
+        player.stop_results = [
+            lambda: player.report(STOPPED, uri=self.A) or True, False]
+        player.start(self.A)
+        self.assertTrue(player.stop())
+        player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.seen, [(STOPPED, self.A)])
+
+    def test_a_backend_that_reports_no_late_start_gets_no_second_stop(self):
+        player = _Player()
+        player.stop_results = [
+            lambda: player.report(STOPPED, uri=self.A) or True]
+        player.start(self.A)
+        player.confirm_start()
+        self.assertTrue(player.stop())
+        self.assertEqual(player.seen, [(TRACK_START, self.A), (STOPPED, self.A)])
+        self.assertEqual(player.stop_threads, ["MainThread"])
+        self.assertIsNone(player._late_stop)
+
+    def test_the_next_load_track_opens_a_new_play(self):
+        player = _Player(False, True)
+        player.start(self.A)
+        player.stop()
+        player.confirm_start()
+        player.join_helper()
+        player.report_track_end(uri=self.A)
+        player.start(self.B)
+        player.confirm_start()
+        player.report_track_end(uri=self.B)
+        self.assertEqual(player.seen, [(STOPPED, self.A), (TRACK_START, self.B),
+                                       (END_OF_MEDIA, self.B)])
+
+    def test_play_alone_opens_a_new_play(self):
+        player = _Player()
+        player.start(self.A)
+        player.confirm_start()
+        self.assertTrue(player.stop())
+        player.play()
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.A)] * 2)
+        self.assertEqual(player.stop_threads, ["MainThread"])
+
+    def test_the_last_verb_decides(self):
+        """load_track, stop, play: the play() call asks for a start."""
+        player = _Player(False)
+        player.load_track(self.A)
+        self.assertFalse(player.stop())
+        player.play()
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.A)])
+        self.assertIsNone(player._late_stop)
+
+    def test_a_stop_that_did_not_take_on_a_started_track_changes_nothing(self):
+        player = _Player(False)
+        player.start(self.A)
+        player.confirm_start()
+        self.assertFalse(player.stop())
+        player.confirm_start()
+        player.report_track_end(uri=self.A)
+        self.assertEqual(player.seen, [(TRACK_START, self.A)] * 2
+                         + [(END_OF_MEDIA, self.A)])
+        self.assertEqual(player.stop_threads, ["MainThread"])
+        self.assertIsNone(player._late_stop)
+
+    def test_a_stop_that_raised_on_a_started_track_changes_nothing(self):
+        player = _Player(RuntimeError("the player is gone"))
+        player.start(self.A)
+        player.confirm_start()
+        with self.assertRaises(RuntimeError):
+            player.stop()
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.A)] * 2)
+        self.assertIsNone(player._late_stop)
+
+    def test_a_stop_that_raised_before_the_start_still_ends_the_play(self):
+        player = _Player(RuntimeError("no media session"), True)
+        player.start(self.A)
+        with self.assertRaises(RuntimeError):
+            player.stop()
+        player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.seen, [])
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+
+    def test_the_second_stop_runs_with_no_reporter_bound(self):
+        player = _Player(False, True)
+        player._event_reporter = None
+        player.start(self.A)
+        player.stop()
+        player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+
+    def test_a_failed_second_stop_is_logged_and_the_next_play_works(self):
+        player = _Player(False, RuntimeError("the player is gone"), True)
+        unhandled = []
+        with patch("threading.excepthook", unhandled.append), \
+                patch("ovos_plugin_manager.templates.media.LOG") as log:
+            player.start(self.A)
+            player.stop()
+            player.confirm_start()
+            player.join_helper()
+        self.assertEqual(unhandled, [])
+        self.assertEqual(log.exception.call_count, 1)
+        self.assertIn("_Player", log.exception.call_args[0][0])
+        player.start(self.B)
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.B)])
+
+    def _player_with_a_held_second_stop(self):
+        """The second ``_stop()`` waits in the helper until ``release``."""
+        entered, release = threading.Event(), threading.Event()
+        order = []
+
+        def held_stop():
+            entered.set()
+            release.wait(5)
+            order.append("second stop returned")
+            return True
+
+        player = _Player(False, held_stop, True)
+        self.addCleanup(release.set)
+        player.start(self.A)
+        player.stop()
+        player.confirm_start()
+        self.assertTrue(entered.wait(5), "the helper did not call _stop()")
+        return player, release, order
+
+    def test_one_helper_at_a_time(self):
+        player, release, _ = self._player_with_a_held_second_stop()
+        helper = player._late_stop
+        player.confirm_start()
+        self.assertIs(player._late_stop, helper)
+        release.set()
+        player.join_helper()
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+        self.assertEqual(player.seen, [])
+
+    def test_the_next_play_waits_for_the_second_stop(self):
+        """The stop of the old play never lands on the new one."""
+        player, release, order = self._player_with_a_held_second_stop()
+
+        def next_play():
+            player.load_track(self.B)
+            order.append("load_track ran")
+            player.play()
+
+        host = threading.Thread(target=next_play, daemon=True)
+        host.start()
+        host.join(0.3)
+        self.assertTrue(host.is_alive(), "load_track() did not wait")
+        release.set()
+        host.join(5)
+        self.assertEqual(order, ["second stop returned", "load_track ran"])
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.B)])
+
+    def test_a_second_helper_for_the_same_play_calls_nothing(self):
+        """Two player threads report the same late start at one time."""
+        player, release, _ = self._player_with_a_held_second_stop()
+        second = threading.Thread(target=player._stop_late_start,
+                                  args=(player._play_id,), daemon=True)
+        second.start()
+        release.set()
+        second.join(5)
+        player.join_helper()
+        self.assertFalse(second.is_alive())
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+        self.assertEqual(player.seen, [])
+
+    def test_a_helper_of_an_older_play_does_not_hide_the_next_late_start(self):
+        player = _Player(False, False, True)
+        player.start(self.A)
+        player.stop()
+        with player._play_lock:
+            player.confirm_start()
+            older = player._late_stop
+            player.start(self.B)
+            player.stop()
+            player.confirm_start()
+        older.join(5)
+        player.join_helper()
+        self.assertFalse(older.is_alive())
+        self.assertIsNot(player._late_stop, older)
+        self.assertEqual(player.stop_threads, ["MainThread", "MainThread", HELPER])
+        self.assertEqual(player.seen, [])
+
+    def test_a_late_start_report_that_races_the_next_play(self):
+        """The host opens the next play after report() found the late start
+        and before the helper runs: the next play is not stopped."""
+        for confirmed in ("before the helper runs", "after the helper ran"):
+            with self.subTest(next_play_confirmed=confirmed):
+                self._race_the_next_play(confirmed == "before the helper runs")
+
+    def _race_the_next_play(self, confirm_before_the_helper):
+        player = _Player(False, True)
+        player.start(self.A)
+        self.assertFalse(player.stop())
+        found, go = threading.Event(), threading.Event()
+        self.addCleanup(go.set)
+
+        def held_log(message):
+            found.set()
+            go.wait(5)
+
+        with patch("ovos_plugin_manager.templates.media.LOG.debug", held_log):
+            late = threading.Thread(target=player.report, args=(TRACK_START,),
+                                    kwargs={"uri": self.A}, daemon=True)
+            late.start()
+            self.assertTrue(found.wait(5))
+            player.start(self.B)
+            if confirm_before_the_helper:
+                player.report(TRACK_START, uri=self.B)
+            go.set()
+            late.join(5)
+        player.join_helper()
+        if not confirm_before_the_helper:
+            player.report(TRACK_START, uri=self.B)
+        player.report_track_end(uri=self.B)
+        self.assertEqual(player.stop_threads, ["MainThread"])
+        self.assertEqual(player.seen, [(TRACK_START, self.B),
+                                       (END_OF_MEDIA, self.B)])
+
+    def test_a_late_start_during_a_slow_stop_that_did_not_take(self):
+        """stop() is inside _stop() when the start arrives. The helper
+        stops the track, so its end is a STOPPED."""
+        player = _Player()
+
+        def slow_stop():
+            player.confirm_start()
+            player.join_helper()
+            return False
+
+        player.stop_results = [slow_stop, True]
+        player.start(self.A)
+        self.assertFalse(player.stop())
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+        player.report_track_end(uri=self.A)
+        self.assertEqual(player.seen, [(STOPPED, self.A)])
+
+    def test_a_host_that_opens_a_play_from_the_report_of_the_second_stop(self):
+        """The helper holds the lock while _stop() reports, and the host
+        opens the next play from that report, on the same thread. That play
+        starts there, so a start after its stop is forwarded."""
+        player = _Player()
+        player.stop_results = [
+            False, lambda: player.report(STOPPED, uri=self.A) or True, True]
+
+        def host(event, **data):
+            player.seen.append((event, data.get("uri")))
+            if (event, data.get("uri")) == (STOPPED, self.A):
+                player.start(self.B)
+                player.report(TRACK_START, uri=self.B)
+
+        player.bind_event_reporter(host)
+        player.start(self.A)
+        self.assertFalse(player.stop())
+        player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.seen, [(STOPPED, self.A), (TRACK_START, self.B)])
+        self.assertTrue(player.stop())
+        player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER, "MainThread"])
+        self.assertEqual(player.seen[-1], (TRACK_START, self.B))
+
+    def test_a_stop_that_did_not_take_ignores_the_late_stop_of_an_older_play(self):
+        player = _Player(False, True, False)
+        player.start(self.A)
+        player.stop()
+        player.confirm_start()
+        player.join_helper()
+        player.start(self.B)
+        self.assertFalse(player.stop())
+        player.report_track_end(uri=self.B)
+        self.assertEqual(player.seen, [(END_OF_MEDIA, self.B)])
+
+    def test_a_late_stop_that_raises_spends_the_stop(self):
+        def broken():
+            raise RuntimeError("player is gone")
+
+        player = _Player()
+        player.stop_results = [False, broken]
+        player.start(self.A)
+        player.stop()
+        player.confirm_start()
+        player.join_helper()
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.A)])
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+
+    def test_stop_marks_the_play_that_is_current_when_it_begins(self):
+        """Another thread opens the next play while _stop() runs."""
+        player = _Player()
+        player.stop_results = [lambda: player.load_track(self.B)]
+        player.start(self.A)
+        self.assertTrue(player.stop())
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.B)])
+        self.assertEqual(player.stop_threads, ["MainThread"])
+
+    def test_a_helper_of_an_older_play_calls_nothing(self):
+        player = _Player(False)
+        player.start(self.A)
+        player.stop()
+        stopped_play = player._play_id
+        player.start(self.B)
+        player._stop_late_start(stopped_play)
+        self.assertEqual(player.stop_threads, ["MainThread"])
+
+    def test_the_lock_is_free_while_a_verb_runs(self):
+        """A slow play() blocks neither stop() nor the helper."""
+        in_play, release = threading.Event(), threading.Event()
+        self.addCleanup(release.set)
+
+        class SlowPlay(_Player):
+            def play(self):
+                in_play.set()
+                release.wait(5)
+
+        player = SlowPlay()
+        host = threading.Thread(target=player.play, daemon=True)
+        host.start()
+        self.assertTrue(in_play.wait(5))
+        self.assertTrue(player._play_lock.acquire(blocking=False))
+        player._play_lock.release()
+        self.assertTrue(player.stop())
+        self.assertTrue(host.is_alive(), "play() ended before stop() returned")
+        release.set()
+        host.join(5)
+
+    def test_shutdown_does_not_wait_for_the_helper(self):
+        player, release, _ = self._player_with_a_held_second_stop()
+        player.shutdown()
+        self.assertTrue(player._late_stop.is_alive())
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER, "MainThread"])
+        release.set()
+        player.join_helper()
+
+    def test_a_helper_that_wakes_after_shutdown_calls_nothing(self):
+        player = _Player(False)
+        player.start(self.A)
+        player.stop()
+        with player._play_lock:
+            player.confirm_start()
+            player.shutdown()
+        player.join_helper()
+        self.assertEqual(player.stop_threads, ["MainThread", "MainThread"])
+        helper = player._late_stop
+        player.confirm_start()
+        self.assertIs(player._late_stop, helper)
+        self.assertEqual(player.seen, [])
+
+
+class TestPlayCount(unittest.TestCase):
+    """``__init_subclass__`` wraps ``load_track`` and ``play`` so that the
+    template counts the plays."""
+
+    def test_load_track_then_play_is_one_play(self):
+        player = _Player()
+        player.load_track("file://a")
+        self.assertEqual(player._play_id, 1)
+        player.play()
+        self.assertEqual(player._play_id, 1)
+        player.load_track("file://b")
+        self.assertEqual(player._play_id, 2)
+
+    def test_play_after_stop_is_a_new_play(self):
+        player = _Player()
+        player.start("file://a")
+        player.stop()
+        player.play()
+        self.assertEqual(player._play_id, 2)
+        player.play()
+        self.assertEqual(player._play_id, 2)
+
+    def test_play_with_no_load_track_is_a_play(self):
+        player = _Player()
+        player.play()
+        self.assertEqual(player._play_id, 1)
+
+    def test_a_backend_that_starts_on_load_track(self):
+        """An engine with no prepare step: TRACK_START comes from
+        load_track(), before play(). The play counts as started."""
+        class StartsOnLoad(_Player):
+            def load_track(self, uri, metadata=None):
+                self.uri = uri
+                self.confirm_start()
+                return True
+
+        for took in (True, False):
+            with self.subTest(stop_took=took):
+                player = StartsOnLoad(took)
+                player.start("file://a")
+                self.assertEqual(player.stop(), took)
+                player.confirm_start()
+                self.assertEqual(player.seen,
+                                 [(TRACK_START, "file://a")] * 2)
+                self.assertEqual(player.stop_threads, ["MainThread"])
+                self.assertIsNone(player._late_stop)
+
+    def test_a_verb_reached_through_super_is_the_same_play(self):
+        class Child(_Player):
+            def load_track(self, uri, metadata=None):
+                return super().load_track(uri, metadata)
+
+            def play(self):
+                super().play()
+
+        child = Child()
+        child.load_track("file://a")
+        self.assertEqual(child._play_id, 1)
+        child.stop()
+        child.play()
+        self.assertEqual(child._play_id, 2)
+
+    def test_a_play_that_calls_load_track_is_two_plays(self):
+        class LoadsInPlay(_Player):
+            def play(self):
+                self.load_track(self.uri)
+
+        player = LoadsInPlay()
+        player.play()
+        self.assertEqual(player._play_id, 2)
+
+    def test_an_inherited_verb_is_wrapped_one_time(self):
+        class Child(_Player):
+            pass
+
+        self.assertIs(Child.play, _Player.play)
+        child = Child()
+        child.play()
+        self.assertEqual(child._play_id, 1)
+
+    def test_the_wrapper_keeps_signature_result_and_exception(self):
+        result, error = object(), ValueError("not a uri")
+
+        class Verbs(_Player):
+            def load_track(self, uri, metadata=None):
+                """Load it."""
+                return result
+
+            def play(self):
+                raise error
+
+        self.assertEqual(list(inspect.signature(Verbs.load_track).parameters),
+                         ["self", "uri", "metadata"])
+        self.assertEqual(Verbs.load_track.__name__, "load_track")
+        self.assertEqual(Verbs.load_track.__doc__, "Load it.")
+        player = Verbs()
+        self.assertIs(player.load_track("file://a", metadata={}), result)
+        with self.assertRaises(ValueError) as raised:
+            player.play()
+        self.assertIs(raised.exception, error)
+
+    def test_a_family_marker_before_the_class_with_the_verbs(self):
+        """The marker classes do not define the verbs, so they must not
+        hide the verbs of a base class that comes later in the MRO."""
+        class Audio(RemoteAudioPlayerBackend, _Player):
+            pass
+
+        self.assertIs(Audio.play, _Player.play)
+        self.assertFalse(hasattr(RemoteAudioPlayerBackend.play, "opens_play"))
+        player = Audio()
+        player.play()
+        self.assertEqual(player._play_id, 1)
+
+    def test_a_mixin_that_is_not_a_backend_supplies_the_verbs(self):
+        class Verbs:
+            def load_track(self, uri, metadata=None):
+                return True
+
+            def play(self):
+                pass
+
+        class Backend(Verbs, AudioPlayerBackend):
+            def supported_uris(self):
+                return ["file"]
+
+            def _stop(self):
+                return True
+
+            def pause(self):
+                pass
+
+            def resume(self):
+                pass
+
+        self.assertFalse(hasattr(Verbs.play, "opens_play"))
+        backend = Backend()
+        backend.load_track("file://a")
+        backend.play()
+        self.assertEqual(backend._play_id, 1)
+        backend.stop()
+        backend.play()
+        self.assertEqual(backend._play_id, 2)
+
+    def test_a_class_that_skips_the_template_constructor(self):
+        legacy = _LegacyPlayer(False, True)
+        legacy.start("file://a")
+        self.assertFalse(legacy.stop())
+        legacy.confirm_start()
+        legacy.join_helper()
+        self.assertEqual(legacy.stop_threads, ["MainThread", HELPER])
+
+    def test_two_legacy_backends_share_no_state(self):
+        """A slow second stop of one backend does not hold up the other."""
+        in_stop, release = threading.Event(), threading.Event()
+        self.addCleanup(release.set)
+        returned = []
+
+        def held_stop():
+            in_stop.set()
+            release.wait(5)
+            returned.append(True)
+            return True
+
+        slow, other = _LegacyPlayer(False, held_stop), _LegacyPlayer(True)
+        slow.start("file://a")
+        slow.stop()
+        slow.confirm_start()
+        self.assertTrue(in_stop.wait(5), "the helper did not call _stop()")
+        other.play()
+        self.assertEqual(returned, [], "play() waited for the other backend")
+        self.assertEqual((slow._play_id, other._play_id), (1, 1))
+        self.assertEqual((slow._stopped_play, other._stopped_play), (1, 0))
+        self.assertIsNone(other._late_stop)
+        release.set()
+        slow.join_helper()
 
 
 class _RecordingBus:

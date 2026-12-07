@@ -88,12 +88,12 @@ use to expose supported-language configuration.
 |---|---|---|
 | `STREAM_EXTRACTOR` | `opm.ocp.extractor` | N/A |
 | `MEDIA_PROVIDER` | `opm.media.provider` | `MediaProvider` |
-| `AUDIO_PLAYER` | `opm.media.audio` | N/A |
-| `VIDEO_PLAYER` | `opm.media.video` | N/A |
+| `AUDIO_PLAYER` | `opm.media.audio` | `AudioPlayerBackend` |
+| `VIDEO_PLAYER` | `opm.media.video` | `VideoPlayerBackend` |
 
 | Enum value | Entry point group | Template base class |
 |---|---|---|
-| `WEB_PLAYER` | `opm.media.web` | N/A |
+| `WEB_PLAYER` | `opm.media.web` | `WebPlayerBackend` |
 
 ### Agents
 
