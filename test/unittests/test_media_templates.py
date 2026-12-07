@@ -1038,6 +1038,11 @@ class TestStopBeforeTheStart(unittest.TestCase):
     def test_a_late_start_report_that_races_the_next_play(self):
         """The host opens the next play after report() found the late start
         and before the helper runs: the next play is not stopped."""
+        for confirmed in ("before the helper runs", "after the helper ran"):
+            with self.subTest(next_play_confirmed=confirmed):
+                self._race_the_next_play(confirmed == "before the helper runs")
+
+    def _race_the_next_play(self, confirm_before_the_helper):
         player = _Player(False, True)
         player.start(self.A)
         self.assertFalse(player.stop())
@@ -1054,10 +1059,13 @@ class TestStopBeforeTheStart(unittest.TestCase):
             late.start()
             self.assertTrue(found.wait(5))
             player.start(self.B)
-            player.report(TRACK_START, uri=self.B)
+            if confirm_before_the_helper:
+                player.report(TRACK_START, uri=self.B)
             go.set()
             late.join(5)
         player.join_helper()
+        if not confirm_before_the_helper:
+            player.report(TRACK_START, uri=self.B)
         player.report_track_end(uri=self.B)
         self.assertEqual(player.stop_threads, ["MainThread"])
         self.assertEqual(player.seen, [(TRACK_START, self.B),
