@@ -223,7 +223,10 @@ class MediaBackend(metaclass=ABCMeta):
         then call the backend. ovos-media wedged permanently on exactly
         this: it called ``stop()`` under its non-reentrant lock, the
         backend reported from inside ``stop()``, and the handler wanted
-        the same lock.
+        the same lock. A plugin MUST NOT hold a lock of its own across
+        ``report()`` or ``report_track_end()``: the host can call a verb
+        from the reporter, and a verb can wait for a stop that needs the
+        plugin's lock.
         """
         if event == PlaybackEvent.TRACK_START:
             # One read: the host can open the next play while this runs.
