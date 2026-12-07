@@ -24,6 +24,8 @@ The docstrings of the template are the full contract. This page gives the parts 
 
 The end of a track is `END_OF_MEDIA`, `STOPPED` or `ERROR`. `END_OF_MEDIA` and `ERROR` must carry the `uri` of the track. A callback that only sees "the player is idle" calls `report_track_end(uri, error)`, and the template selects the event.
 
+One `stop()` can end two tracks: the host loads a track while another plays, and stops before the player confirms the start. Each end of the play that `stop()` ended reports `STOPPED`, until the host opens the next play or a `TRACK_START` is forwarded. A late end that arrives after the host opened the next play reports `STOPPED` one time.
+
 ---
 
 ## A stop before the start
