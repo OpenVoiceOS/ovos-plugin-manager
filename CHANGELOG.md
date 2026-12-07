@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.4a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.3a1...3.2.4a1)
+
+**Merged pull requests:**
+
+- fix: a stop before the player confirms the start ends that play [\#510](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/510) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.2.3a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.3a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.2a2...3.2.3a1)
@@ -318,10 +326,6 @@
 ## [2.6.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.6.0a1) (2026-06-11)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.5.0a1...2.6.0a1)
-
-**Merged pull requests:**
-
-- feat: voice-clone plugin family \(opm.vc\) [\#397](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/397) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.5.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.5.0a1) (2026-06-10)
 
