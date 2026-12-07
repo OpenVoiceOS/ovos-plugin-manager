@@ -51,3 +51,11 @@ One case is different. If `_stop()` returns False, or raises an exception, for a
 The next `load_track()` or `play()` call waits until the second `_stop()` returns, so a stop of the old play never lands on the new one. The wait is as long as `_stop()` takes. With a remote player that does not answer, that is the timeout of its stop command.
 
 A `play()` that calls `super().play()` is one play. A `play()` that calls `self.load_track()` is two.
+
+### Threads
+
+Each backend instance has its own lock and its own count of plays. A slow `_stop()` of one backend does not delay another backend.
+
+The host can call `stop()` on one thread while it calls `load_track()` or `play()` on another thread. `stop()` ends the play that is current when `stop()` begins. The template does not stop the play that the other thread opens.
+
+If two threads of a player report the same late `TRACK_START` at the same time, the template can call `_stop()` one time for each report. The calls run one after the other.

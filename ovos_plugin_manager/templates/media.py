@@ -363,8 +363,10 @@ class MediaBackend(metaclass=ABCMeta):
         Returns:
             bool: True if playback was stopped, otherwise False
         """
-        started = self._started_play == self._play_id
-        self._stopped_play = self._play_id
+        # One read: another thread can open the next play while this runs.
+        play = self._play_id
+        started = self._started_play == play
+        self._stopped_play = play
         self._stop_requested = True
         stopped = False
         try:

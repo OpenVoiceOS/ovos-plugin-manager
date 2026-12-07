@@ -947,6 +947,45 @@ class TestStopBeforeTheStart(unittest.TestCase):
         player.confirm_start()
         self.assertEqual(player.seen, [(TRACK_START, self.B)])
 
+    def test_two_helpers_call_stop_one_after_the_other(self):
+        """Two player threads report the same late start at one time."""
+        player, release, _ = self._player_with_a_held_second_stop()
+        second = threading.Thread(target=player._stop_late_start,
+                                  args=(player._play_id,), daemon=True)
+        second.start()
+        second.join(0.3)
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
+        release.set()
+        second.join(5)
+        player.join_helper()
+        self.assertEqual(player.stop_threads,
+                         ["MainThread", HELPER, second.name])
+        self.assertEqual(player.seen, [])
+
+    def test_stop_ends_the_play_that_is_current_when_it_begins(self):
+        """Another thread opens the next play while stop() reads its state."""
+        class OpensTheNextPlay(_Player):
+            racing = False
+            started = 0
+
+            @property
+            def _started_play(self):
+                if self.racing:
+                    self.racing = False
+                    self.load_track(TestStopBeforeTheStart.B)
+                return self.started
+
+            @_started_play.setter
+            def _started_play(self, play):
+                self.started = play
+
+        player = OpensTheNextPlay(True)
+        player.start(self.A)
+        player.racing = True
+        self.assertTrue(player.stop())
+        player.confirm_start()
+        self.assertEqual(player.seen, [(TRACK_START, self.B)])
+
     def test_a_helper_of_an_older_play_calls_nothing(self):
         player = _Player(False)
         player.start(self.A)
