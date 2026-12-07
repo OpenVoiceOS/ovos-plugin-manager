@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.5a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.5a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.4a3...3.2.5a1)
+
+**Merged pull requests:**
+
+- fix: MediaBackend.report logs an exception of the host's reporter and does not raise it [\#518](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/518) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.2.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.4a3) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.4a2...3.2.4a3)
@@ -315,10 +323,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.7.0a1...2.8.0a1)
 
-**Merged pull requests:**
-
-- feat: add MediaProvider plugin type \(opm.media.provider\) [\#405](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/405) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.7.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.7.0a1) (2026-06-20)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.6.1a2...2.7.0a1)
@@ -429,15 +433,15 @@
 
 ## [2.0.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.0.0a1) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...2.0.0a1)
-
-## [1.0.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a3) (2025-07-22)
-
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...1.0.4a3)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...2.0.0a1)
 
 ## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a2) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a2)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...1.0.4a2)
+
+## [1.0.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a3) (2025-07-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a3)
 
 ## [1.0.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a1) (2025-06-18)
 
