@@ -47,7 +47,7 @@ If `_stop()` returns False, or raises an exception, the stop did not take, and t
 
 ### Rules for a plugin
 
-- Implement `_stop()`, `load_track()` and `play()` as instance methods of the class. The template counts the calls of the class methods. A verb that is set on the instance, or patched on the class after the class statement, is not counted, and each play after it can be taken for a late start and stopped. A `staticmethod` or `classmethod` verb raises `TypeError`.
+- Implement `_stop()`, `load_track()` and `play()` as instance methods of the class. The template counts the calls of the class methods. A verb that is set on the instance, or patched on the class after the class statement, is not counted, and the template can then forward a late start. A `staticmethod` or `classmethod` verb raises `TypeError`.
 - `_stop()` can be called a second time: from a thread that is not the thread of the host, when nothing plays, and while a first `_stop()` call runs. When nothing plays, it returns False and reports nothing.
 - Report `TRACK_START` only for the track that `load_track()` received. Do not report it for media that another application started.
 - Do not keep a "stop is pending" flag for this case, and do not hide a late `TRACK_START`. Report what the player does.
