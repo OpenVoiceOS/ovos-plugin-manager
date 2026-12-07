@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.4a3) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.4a2...3.2.4a3)
+
+**Merged pull requests:**
+
+- docs: a plugin holds no lock of its own across report\(\) [\#516](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/516) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.2.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.4a2) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.4a1...3.2.4a2)
@@ -314,10 +322,6 @@
 ## [2.7.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.7.0a1) (2026-06-20)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.6.1a2...2.7.0a1)
-
-**Merged pull requests:**
-
-- feat: first-class tool calls in the agent message/chat contract [\#403](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/403) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.6.1a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.6.1a2) (2026-06-16)
 
