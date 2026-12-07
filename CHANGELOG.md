@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.2.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.4a2) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.4a1...3.2.4a2)
+
+**Closed issues:**
+
+- MediaBackend: one stop\(\) that ends two tracks reports the second end as END\_OF\_MEDIA [\#513](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/513)
+
+**Merged pull requests:**
+
+- fix: each end of a stopped play reports STOPPED [\#514](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/514) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.2.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.4a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.3a1...3.2.4a1)
@@ -311,17 +323,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.6.1a1...2.6.1a2)
 
-**Merged pull requests:**
-
-- fix: correct ovos.plugin.VAD alias to canonical opm.VAD [\#401](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/401) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.6.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.6.1a1) (2026-06-14)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.6.0a1...2.6.1a1)
-
-**Merged pull requests:**
-
-- fix: declare pydantic as a core dependency \(runtime import in agent\_tools, was test-only\) [\#399](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/399) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.6.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.6.0a1) (2026-06-11)
 
