@@ -7,7 +7,7 @@ from ovos_bus_client.session import SessionManager
 from ovos_plugin_manager.templates.transformers import AudioLanguageDetector
 from ovos_plugin_manager.utils.config import get_plugin_config
 from ovos_utils import classproperty
-from ovos_utils.lang import standardize_lang_tag
+from ovos_spec_tools import standardize_lang
 from ovos_utils.log import LOG
 from ovos_utils.process_utils import RuntimeRequirements
 from ovos_plugin_manager.utils.audio import AudioData
@@ -40,80 +40,35 @@ class STT(metaclass=ABCMeta):
 
     @classproperty
     def runtime_requirements(cls):
-        """ skill developers should override this if they do not require connectivity
-         some examples:
-         IOT plugin that controls devices via LAN could return:
-            scans_on_init = True
-            RuntimeRequirements(internet_before_load=False,
-                                 network_before_load=scans_on_init,
-                                 requires_internet=False,
-                                 requires_network=True,
-                                 no_internet_fallback=True,
-                                 no_network_fallback=False)
-         online search plugin with a local cache:
-            has_cache = False
-            RuntimeRequirements(internet_before_load=not has_cache,
-                                 network_before_load=not has_cache,
-                                 requires_internet=True,
-                                 requires_network=True,
-                                 no_internet_fallback=True,
-                                 no_network_fallback=True)
-         a fully offline plugin:
-            RuntimeRequirements(internet_before_load=False,
-                                 network_before_load=False,
-                                 requires_internet=False,
-                                 requires_network=False,
-                                 no_internet_fallback=True,
-                                 no_network_fallback=True)
-        """
+        """Connectivity that the plugin needs before it loads; plugins override it."""
         return RuntimeRequirements()
 
     @property
     def lang(self):
-        return standardize_lang_tag(self._lang or \
+        return standardize_lang(self._lang or \
                                     self.config.get("lang") or \
                                     SessionManager.get().lang)
 
     @lang.setter
     def lang(self, val):
         # backwards compat
-        """
-        Set the instance language by normalizing and storing the provided language tag.
-        
-        Parameters:
-            val (str): Language tag or code to set; it will be normalized to a standardized tag format before storage.
-        """
-        self._lang = standardize_lang_tag(val)
+        self._lang = standardize_lang(val)
 
     @abstractmethod
     def execute(self, audio: AudioData, language: Optional[str] = None) -> str:
         # TODO - eventually deprecate this and make transcribe the @abstractmethod
-        """
-        Transcribe the provided audio and return the best-matching text.
-        
-        Parameters:
-            audio (AudioData): Audio to be transcribed.
-            language (Optional[str]): Optional BCP-47 language tag to use for transcription; if omitted, the implementation should use its configured or detected language.
-        
-        Returns:
-            str: The primary transcription for the given audio.
+        """Return the best transcription of `audio`.
+
+        `language` is a BCP-47 tag; the engine uses its own language when it is None.
         """
         pass
 
     def transcribe(self, audio: AudioData, lang: Optional[str] = None) -> List[Tuple[str, float]]:
+        """Return a list of ``(transcription, confidence)`` for `audio`.
+
+        ``lang="auto"`` runs language detection, and falls back to `self.lang` when it fails.
         """
-        Transcribe audio into one or more text hypotheses with associated confidence scores.
-        
-        If `lang` is "auto", attempts language detection against supported languages and falls back to the instance's configured language on detection failure.
-        
-        Parameters:
-            audio (AudioData): Audio to transcribe.
-            lang (Optional[str]): Language code to use for transcription or "auto" to detect language.
-        
-        Returns:
-            List[Tuple[str, float]]: A list of (transcription, confidence) pairs; confidence is a float in [0.0, 1.0].
-        """
-        if lang is not None and lang == "auto":
+        if lang == "auto":
             try:
                 lang, prob = self.detect_language(audio, self.available_languages)
             except Exception as e:
@@ -124,22 +79,15 @@ class STT(metaclass=ABCMeta):
     @classproperty
     @abstractmethod
     def available_languages(cls) -> Set[str]:
-        """Return languages supported by this STT implementation in this state
-        This property should be overridden by the derived class to advertise
-        what languages that engine supports.
-        Returns:
-            set: supported languages
-        """
+        """Languages that this engine supports; engines override it."""
 
 
 class StreamThread(Thread, metaclass=ABCMeta):
-    """
-        ABC class to be used with StreamingSTT class implementations.
-    """
+    """Base class of the worker thread of a StreamingSTT."""
 
     def __init__(self, queue, language):
         super().__init__()
-        self.language = standardize_lang_tag(language)
+        self.language = standardize_lang(language)
         self.queue = queue
         self.text = None
 
@@ -164,9 +112,7 @@ class StreamThread(Thread, metaclass=ABCMeta):
 
 
 class StreamingSTT(STT, metaclass=ABCMeta):
-    """
-        ABC class for threaded streaming STT implementations.
-    """
+    """Base class of threaded streaming STT engines."""
 
     def __init__(self, config=None):
         super().__init__(config)
@@ -175,57 +121,38 @@ class StreamingSTT(STT, metaclass=ABCMeta):
         self.transcript_ready = Event()
 
     def stream_start(self, language=None):
-        """
-        Start a new streaming recognition session and launch its worker thread.
-        
-        Stops any existing stream, creates a new input queue and streaming thread, assigns a normalized language tag (defaults to the current STT language), clears the transcript-ready event, and starts the thread.
-        
-        Parameters:
-            language (str | None): Optional language tag to use for the stream; it will be normalized. If omitted, the instance's current language is used.
-        """
+        """Stop the active stream and start one in `language` (default `self.lang`)."""
         self.stream_stop()
         self.queue = Queue()
         self.stream = self.create_streaming_thread()
-        self.stream.language = standardize_lang_tag(language or self.lang)
+        self.stream.language = standardize_lang(language or self.lang)
         self.transcript_ready.clear()
         self.stream.start()
 
     def stream_data(self, data: bytes):
-        """
-        Enqueue a chunk of raw audio for processing by the active streaming thread.
-        
-        Parameters:
-            data (bytes): Raw audio bytes to append to the stream queue in FIFO order.
-        """
+        """Queue a chunk of raw audio for the active stream."""
         self.queue.put(data)
 
     def stream_stop(self):
-        """
-        Stop the active streaming session and return its final transcription.
-        
-        If a stream is active, signal end-of-stream to the worker, wait for it to finalize and join the thread, clear internal stream state, and mark the transcript as ready.
-        
-        Returns:
-        	str or None: Final transcription text if a stream was active, `None` otherwise.
-        """
+        """End the active stream; return its final transcription, or None when no stream is active."""
         if self.stream is not None:
             self.queue.put(None)
-            text = self.stream.finalize()
             self.stream.join()
+            text = self.stream.finalize()
             self.stream = None
             self.queue = None
             self.transcript_ready.set()
             return text
         return None
 
-    def execute(self, audio: Optional = None,
-                language: Optional[str] = None):
+    def execute(self, audio: Optional[AudioData] = None,
+                language: Optional[str] = None) -> Optional[str]:
+        """Same as `stream_stop`; `audio` and `language` are ignored."""
         return self.stream_stop()
 
-    def transcribe(self, audio: Optional = None,
-                   lang: Optional[str] = None) -> List[Tuple[str, float]]:
-        """transcribe audio data to a list of
-        possible transcriptions and respective confidences"""
+    def transcribe(self, audio: Optional[AudioData] = None,
+                   lang: Optional[str] = None) -> List[Tuple[Optional[str], float]]:
+        """Return ``[(final transcription, 1.0)]`` of the active stream; the arguments are ignored."""
         return [(self.execute(audio, lang), 1.0)]
 
     @abstractmethod
