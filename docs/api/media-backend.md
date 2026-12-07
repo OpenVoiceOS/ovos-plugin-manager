@@ -57,6 +57,9 @@ If `_stop()` returns False, or raises an exception, the stop did not take, and t
 - Report `TRACK_START` only for the track that `load_track()` received. Do not report it for media that another application started.
 - Do not keep a "stop is pending" flag for this case, and do not hide a late `TRACK_START`. Report what the player does.
 - `_stop()` must not wait for a `load_track()` or `play()` call of the host.
+- Write `load_track()` and `play()` as plain methods. The template wraps them, and `inspect.iscoroutinefunction()` is False for a wrapped `async def` verb.
+- A `shutdown()` of the plugin calls `super().shutdown()`. Without that call, the template can call `_stop()` for a late start after the shutdown.
+- `resume()` opens no play. After `stop()` of a play with no confirmed start, a `TRACK_START` that follows a `resume()` is a late start, and the template stops it.
 - `load_track()` and `play()` must not call the public `stop()`. Call `_stop()`, or the start of that play is taken for a late start.
 
 ### Timing
