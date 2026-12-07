@@ -133,6 +133,34 @@ class TestMediaBackend(unittest.TestCase):
         self.assertIs(event, PlaybackEvent.ERROR)
         self.assertEqual(data, {"error": "boom", "uri": "file:///a.mp3"})
 
+    def test_a_reporter_that_raises_does_not_raise_out_of_report(self) -> None:
+        """A fault of the host's reporter stays in the log: the plugin's
+        thread goes on, and the next event still reaches the reporter."""
+        seen = []
+
+        def reporter(event, **data):
+            seen.append(event)
+            if event is PlaybackEvent.TRACK_START:
+                raise RuntimeError("host fault")
+
+        self.backend.bind_event_reporter(reporter)
+        with patch("ovos_plugin_manager.templates.media.LOG") as log:
+            self.backend.report(PlaybackEvent.TRACK_START)
+        log.exception.assert_called_once()
+        self.assertIn("TRACK_START", log.exception.call_args[0][0])
+        self.backend.report(PlaybackEvent.PAUSED)
+        self.assertEqual(seen, [PlaybackEvent.TRACK_START,
+                                PlaybackEvent.PAUSED])
+
+    def test_a_reporter_that_raises_inside_stop_lets_the_stop_end(self) -> None:
+        """stop() of a backend that reports from inside ``_stop`` returns
+        True when the reporter raises: the player did stop."""
+        self.backend.bind_event_reporter(MagicMock())
+        self.backend.play()
+        self.backend.bind_event_reporter(
+            MagicMock(side_effect=RuntimeError("host fault")))
+        self.assertTrue(self.backend.stop())
+
     def test_bind_event_reporter_delivers_via_play(self) -> None:
         """play() reports TRACK_START through the bound reporter."""
         reporter = MagicMock()
