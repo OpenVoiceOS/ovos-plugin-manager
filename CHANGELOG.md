@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.3a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.3a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.2a2...3.2.3a1)
+
+**Merged pull requests:**
+
+- fix: no upper bound on our own packages [\#508](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/508) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.2.2a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.2a2) (2026-12-06)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.2a1...3.2.2a2)
@@ -319,10 +327,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.4.1a1...2.5.0a1)
 
-**Merged pull requests:**
-
-- tests: add HotWordVerifier tests and AGENT\_TOOLBOX to plugin-types docs [\#395](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/395) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.4.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.4.1a1) (2026-06-06)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.4.0a2...2.4.1a1)
@@ -413,15 +417,15 @@
 
 ## [2.0.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.0.0a1) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...2.0.0a1)
-
-## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a2) (2025-07-22)
-
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...1.0.4a2)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...2.0.0a1)
 
 ## [1.0.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a3) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a3)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...1.0.4a3)
+
+## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a2) (2025-07-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a2)
 
 ## [1.0.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a1) (2025-06-18)
 
