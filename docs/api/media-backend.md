@@ -64,6 +64,7 @@ If `_stop()` returns False, or raises an exception, the stop did not take, and t
 - `resume()` opens no play. After `stop()` of a play with no confirmed start, a `TRACK_START` that follows a `resume()` is a late start, and the template stops it.
 - `load_track()` and `play()` must not call the public `stop()`. Call `_stop()`, or the start of that play is taken for a late start.
 - Do not hold a lock of the plugin while you call `report()` or `report_track_end()`. The host can call `load_track()` or `play()` from the reporter, on the same thread. That call waits for a second `_stop()` that runs at that time, and the second `_stop()` can wait for the lock of the plugin. Change the state of the plugin with the lock held, release the lock, then report.
+- `report()` logs an exception of the reporter of the host and does not raise it. A plugin needs no `try` around `report()` or `report_track_end()`.
 
 ### Timing
 

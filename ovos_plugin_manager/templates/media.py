@@ -227,6 +227,11 @@ class MediaBackend(metaclass=ABCMeta):
         ``report()`` or ``report_track_end()``: the host can call a verb
         from the reporter, and a verb can wait for a stop that needs the
         plugin's lock.
+
+        **Reporter faults.** An exception of the bound reporter is logged
+        and not raised: the reporter is code of the host, and a fault of
+        the host must not end a thread of the player or stop a verb half
+        way.
         """
         if event == PlaybackEvent.TRACK_START:
             # One read: the host can open the next play while this runs.
@@ -269,7 +274,12 @@ class MediaBackend(metaclass=ABCMeta):
             LOG.error(f"{self.__class__.__name__} reported {event} without "
                       f"a uri, dropping it (uri is required)")
             return
-        self._event_reporter(event, **data)
+        try:
+            self._event_reporter(event, **data)
+        except Exception:
+            # the caller is a thread of the player, or a verb half done
+            LOG.exception(f"{self.__class__.__name__}: the event reporter "
+                          f"raised on {event}")
 
     def _stop_late_start(self, play_id: int) -> None:
         """Stop a play that started after ``stop()`` ended it, unless the
