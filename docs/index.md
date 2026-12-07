@@ -27,6 +27,7 @@ runtime through Python entry points.
   - [Agent Tools](api/agent-tools.md): ToolBox plugin API (`opm.agents.toolbox`)
   - [Pipeline](api/pipeline.md): Intent matching pipeline plugins
   - [Media Provider](api/media-provider.md): OCP catalog/search providers (`opm.media.provider`, OVOS-OCP-1)
+  - [Media Backend](api/media-backend.md): audio, video and web players (`opm.media.audio`, `opm.media.video`, `opm.media.web`)
   - [Control Panel Page](api/control-panel.md): pages for ovos-control-panel (`opm.control_panel.page`)
   - [Language](api/language.md): Translation and language detection plugins
 

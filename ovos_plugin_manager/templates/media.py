@@ -1,4 +1,6 @@
 import enum
+import functools
+import threading
 from abc import ABCMeta, abstractmethod
 from typing import Callable, Optional
 
@@ -34,6 +36,23 @@ class PlaybackEvent(enum.Enum):
     """Reported as ``report(PlaybackEvent.ERROR, error=str(exc))`` - the
     ``error`` kwarg is the normative payload key and its value is always a
     string description of what went wrong."""
+
+
+def _opens_play(name, verb):
+    """Wrap ``load_track`` or ``play``: each call from the host opens a new
+    play."""
+    @functools.wraps(verb)
+    def opener(self, *args, **kwargs):
+        # A verb that a subclass reaches through super() is part of the
+        # play that the subclass opened. The lock makes this call wait for
+        # _stop_late_start, so a stop of the play before never lands on
+        # this one. It is not held while the verb runs.
+        if getattr(type(self), name) is opener:
+            with self._play_lock:
+                self._play_id += 1
+        return verb(self, *args, **kwargs)
+    opener.opens_play = True
+    return opener
 
 
 class MediaBackend(metaclass=ABCMeta):
@@ -100,6 +119,18 @@ class MediaBackend(metaclass=ABCMeta):
     can_pause: bool = True
     is_remote: bool = False
 
+    # A play is what one load_track() or play() call asks for: _play_id
+    # counts them, _started_play is the play of the last forwarded
+    # TRACK_START, and _stopped_play is the play that stop() ended.
+    # Class attributes, because a legacy AudioBackend class that shares a
+    # backend base class does not call MediaBackend.__init__.
+    _play_id = 0
+    _started_play = 0
+    _stopped_play = None
+    _play_lock = threading.Lock()
+    _late_stop: Optional[threading.Thread] = None
+    _shut_down = False
+
     def __init__(self, config=None, bus=None):
         self.supports_mime_hints = False
         self.config = config or {}
@@ -107,6 +138,19 @@ class MediaBackend(metaclass=ABCMeta):
         self.meta = {}
         self._event_reporter: Optional[Callable[..., None]] = None
         self._stop_requested = False
+        self._play_lock = threading.Lock()
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # getattr, not cls.__dict__: a mixin can supply the verb. The
+        # abstract verb of MediaBackend stays as it is: a wrapped copy on
+        # this class would hide the verb of a base class that comes later
+        # in the MRO.
+        for verb in ("load_track", "play"):
+            method = getattr(cls, verb)
+            if method is not getattr(MediaBackend, verb) \
+                    and not hasattr(method, "opens_play"):
+                setattr(cls, verb, _opens_play(verb, method))
 
     def bind_event_reporter(self, reporter: Callable[..., None]) -> None:
         """Register the callable the daemon uses to receive playback events.
@@ -142,6 +186,9 @@ class MediaBackend(metaclass=ABCMeta):
         has already loaded). An event without a ``uri`` cannot be
         staleness-checked, so ``report`` logs an error and drops it.
 
+        A ``TRACK_START`` that arrives after ``stop()`` and before the next
+        ``load_track()`` or ``play()`` call is not forwarded - see ``stop``.
+
         **Re-entrancy.** A plugin MAY call ``report()`` synchronously from
         inside any verb, including ``stop()``: a backend that stops its
         player and observes the stop in the same call stack is ordinary
@@ -155,6 +202,23 @@ class MediaBackend(metaclass=ABCMeta):
         the same lock.
         """
         if event == PlaybackEvent.TRACK_START:
+            if self._stopped_play == self._play_id:
+                # The player confirms a start that stop() already ended.
+                # The player may have had nothing to stop at that time, so
+                # the stop is applied again, and the end of this play is a
+                # STOPPED. Not on this thread: it can be the thread that
+                # delivers the player's answer to the stop command.
+                LOG.debug(f"{self.__class__.__name__} reported TRACK_START "
+                          f"after stop(), stopping again")
+                self._stop_requested = True
+                if not (self._shut_down
+                        or (self._late_stop and self._late_stop.is_alive())):
+                    self._late_stop = threading.Thread(
+                        target=self._stop_late_start, args=(self._play_id,),
+                        daemon=True, name="MediaBackend-late-stop")
+                    self._late_stop.start()
+                return
+            self._started_play = self._play_id
             # A new track is playing, so any stop recorded against the
             # previous one is spent. The flag must never cross a track
             # boundary: a stop() whose track ended without reaching
@@ -175,6 +239,23 @@ class MediaBackend(metaclass=ABCMeta):
                       f"a uri, dropping it (uri is required)")
             return
         self._event_reporter(event, **data)
+
+    def _stop_late_start(self, play_id: int) -> None:
+        """Stop a play that started after ``stop()`` ended it, unless the
+        host opened the next play or shut the backend down.
+
+        The next ``load_track()`` or ``play()`` call of the host waits
+        until ``_stop`` returns. With a remote player that answers no
+        command, that is the timeout of its stop command (10 seconds in
+        pychromecast 14)."""
+        with self._play_lock:
+            if self._shut_down or play_id != self._play_id:
+                return
+            try:
+                self._stop()
+            except Exception:
+                LOG.exception(f"{self.__class__.__name__} failed to stop a "
+                              f"track that started after stop()")
 
     def report_track_end(self, uri: str = None, error=None) -> None:
         """Report that a track ended, from a callback that cannot itself
@@ -266,25 +347,36 @@ class MediaBackend(metaclass=ABCMeta):
         delegates to ``_stop`` for the actual work. Plugins implement
         ``_stop``, not ``stop``.
 
+        **A stop before the start.** ``stop()`` ends the play that the last
+        ``load_track()`` or ``play()`` call asked for, also when the player
+        has not confirmed its start. Until the next ``load_track()`` or
+        ``play()`` call, a ``TRACK_START`` of that play is not forwarded,
+        ``_stop`` is called again on a helper thread when one arrives, and
+        the end of that play reports ``STOPPED``. A backend keeps no state
+        for this window and reports what its player does.
+
         Returns:
             bool: True if playback was stopped, otherwise False
         """
+        started = self._started_play == self._play_id
+        self._stopped_play = self._play_id
         self._stop_requested = True
+        stopped = False
         try:
             stopped = self._stop()
-        except Exception:
-            # The stop did not take here either: it raised. The flag is
-            # cleared for the same reason as the False path below, before
-            # the exception goes on to the caller.
-            self._stop_requested = False
-            raise
-        if not stopped:
-            # The stop did not take, so no stop is pending. Leaving the flag
-            # set would make this track's next natural end report STOPPED,
-            # and by this template's own design the daemon must not
-            # second-guess a reported fact: the playlist would stop
-            # advancing with nothing in the log to say why.
-            self._stop_requested = False
+        finally:
+            if not stopped:
+                # The stop did not take (False, or it raised), so no stop
+                # is pending. Leaving the flag set would make this track's
+                # next natural end report STOPPED, and by this template's
+                # own design the daemon must not second-guess a reported
+                # fact: the playlist would stop advancing with nothing in
+                # the log to say why.
+                self._stop_requested = False
+                # A play with no TRACK_START stays stopped: the player
+                # possibly had nothing to stop yet.
+                if started:
+                    self._stopped_play = None
         return stopped
 
     @abstractmethod
@@ -293,6 +385,10 @@ class MediaBackend(metaclass=ABCMeta):
 
         Called by ``stop()`` after it has recorded the explicit-stop flag.
         Implement this, not ``stop``, in backends.
+
+        The template calls it a second time, from a helper thread, when the
+        player confirms a start after ``stop()``. It MUST therefore be safe
+        from a thread that is not the host's, and when nothing plays.
 
         Returns:
             bool: True if playback was stopped, otherwise False
@@ -403,6 +499,7 @@ class MediaBackend(metaclass=ABCMeta):
 
         Implements any media backend specific shutdown procedures.
         """
+        self._shut_down = True
         self.stop()
 
 
