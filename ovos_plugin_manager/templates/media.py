@@ -47,7 +47,8 @@ def _opens_play(name, verb):
         # A verb that a subclass reaches through super() is part of the
         # play that the subclass opened. The lock makes this call wait for
         # _stop_late_start, so the late stop of the play before does not
-        # land on this one. It is not held while the verb runs.
+        # land on this one. It is not held while the verb runs, unless the
+        # host calls the verb from an event that the late stop reports.
         if getattr(type(self), name) is opener:
             with self._play_lock:
                 if name == "load_track" \
@@ -283,7 +284,10 @@ class MediaBackend(metaclass=ABCMeta):
                 LOG.exception(f"{self.__class__.__name__} failed to stop a "
                               f"track that started after stop()")
             finally:
-                self._started_play = play_id
+                # _stop() can report an event from which the host opens the
+                # next play on this thread.
+                if self._play_id == play_id:
+                    self._started_play = play_id
 
     def report_track_end(self, uri: str = None, error=None) -> None:
         """Report that a track ended, from a callback that cannot itself

@@ -1054,10 +1054,10 @@ class TestStopBeforeTheStart(unittest.TestCase):
             late.start()
             self.assertTrue(found.wait(5))
             player.start(self.B)
+            player.report(TRACK_START, uri=self.B)
             go.set()
             late.join(5)
         player.join_helper()
-        player.report(TRACK_START, uri=self.B)
         player.report_track_end(uri=self.B)
         self.assertEqual(player.stop_threads, ["MainThread"])
         self.assertEqual(player.seen, [(TRACK_START, self.B),
@@ -1082,23 +1082,54 @@ class TestStopBeforeTheStart(unittest.TestCase):
 
     def test_a_host_that_opens_a_play_from_the_report_of_the_second_stop(self):
         """The helper holds the lock while _stop() reports, and the host
-        calls load_track() from that report, on the same thread."""
+        opens the next play from that report, on the same thread. That play
+        starts there, so a start after its stop is forwarded."""
         player = _Player()
         player.stop_results = [
-            False, lambda: player.report(STOPPED, uri=self.A) or True]
+            False, lambda: player.report(STOPPED, uri=self.A) or True, True]
 
         def host(event, **data):
             player.seen.append((event, data.get("uri")))
-            if event == STOPPED:
+            if (event, data.get("uri")) == (STOPPED, self.A):
                 player.start(self.B)
+                player.report(TRACK_START, uri=self.B)
 
         player.bind_event_reporter(host)
+        player.start(self.A)
+        self.assertFalse(player.stop())
+        player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.seen, [(STOPPED, self.A), (TRACK_START, self.B)])
+        self.assertTrue(player.stop())
+        player.confirm_start()
+        player.join_helper()
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER, "MainThread"])
+        self.assertEqual(player.seen[-1], (TRACK_START, self.B))
+
+    def test_a_stop_that_did_not_take_ignores_the_late_stop_of_an_older_play(self):
+        player = _Player(False, True, False)
+        player.start(self.A)
+        player.stop()
+        player.confirm_start()
+        player.join_helper()
+        player.start(self.B)
+        self.assertFalse(player.stop())
+        player.report_track_end(uri=self.B)
+        self.assertEqual(player.seen, [(END_OF_MEDIA, self.B)])
+
+    def test_a_late_stop_that_raises_spends_the_stop(self):
+        def broken():
+            raise RuntimeError("player is gone")
+
+        player = _Player()
+        player.stop_results = [False, broken]
         player.start(self.A)
         player.stop()
         player.confirm_start()
         player.join_helper()
         player.confirm_start()
-        self.assertEqual(player.seen, [(STOPPED, self.A), (TRACK_START, self.B)])
+        self.assertEqual(player.seen, [(TRACK_START, self.A)])
+        self.assertEqual(player.stop_threads, ["MainThread", HELPER])
 
     def test_stop_marks_the_play_that_is_current_when_it_begins(self):
         """Another thread opens the next play while _stop() runs."""

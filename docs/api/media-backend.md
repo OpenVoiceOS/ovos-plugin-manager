@@ -30,11 +30,13 @@ The end of a track is `END_OF_MEDIA`, `STOPPED` or `ERROR`. `END_OF_MEDIA` and `
 
 A player can confirm a start after the host called `stop()`: a remote device that had no session yet, or a start event that was in flight. The template handles this case. A plugin keeps no state for it.
 
-A **play** is what one `load_track()` call asks for. `play()` continues that play. After `stop()`, `play()` asks for a new play. `stop()` ends the current play.
+A **play** is what one `load_track()` call asks for. `play()` continues that play. After `stop()`, `play()` asks for a new play. `stop()` ends the current play. A natural end does not: `play()` with no `load_track()` after it continues the play that ended.
 
 After `stop()` of a play whose start the player has not confirmed, the first `TRACK_START` that arrives before the next `load_track()` or `play()` and within 30 seconds is not forwarded: the template calls `_stop()` again on a helper thread, and the end of that play reports `STOPPED`.
 
-The stop is then spent. A second `TRACK_START` is forwarded.
+The stop is then spent. A second `TRACK_START` is forwarded when the second `_stop()` has returned; one that arrives while that `_stop()` runs is not forwarded.
+
+The 30 seconds start when `stop()` is called. A second `stop()` of the same play starts them again.
 
 The 30 seconds are longer than the time that a remote player gives one request (10 seconds in pychromecast 14). A start request is not in flight for longer. A `TRACK_START` after that time is a start by another application, and the template forwards it.
 
@@ -43,11 +45,13 @@ In all other cases `TRACK_START` is forwarded:
 - The play already reported `TRACK_START` before `stop()`. A start after that stop is not a late start, whatever `_stop()` returned.
 - No play was asked for.
 
+After `shutdown()`, a late `TRACK_START` is not forwarded, and `_stop()` is not called again.
+
 If `_stop()` returns False, or raises an exception, the stop did not take, and the end of the track reports `END_OF_MEDIA` or `ERROR`. This does not apply when the helper stopped a late start of that play.
 
 ### Rules for a plugin
 
-- Implement `_stop()`, `load_track()` and `play()` as instance methods of the class. The template counts the calls of the class methods. A verb that is set on the instance, or patched on the class after the class statement, is not counted, and the template can then forward a late start. A `staticmethod` or `classmethod` verb raises `TypeError`.
+- Implement `_stop()`, `load_track()` and `play()` as instance methods of the class. The template counts the calls of the class methods. A verb that is set on the instance, or patched on the class after the class statement, is not counted. The template can then forward a late start, or stop a start that is not late. A `staticmethod` or `classmethod` verb raises `TypeError`.
 - `_stop()` can be called a second time: from a thread that is not the thread of the host, when nothing plays, and while a first `_stop()` call runs. When nothing plays, it returns False and reports nothing.
 - Report `TRACK_START` only when the player confirms the start. A plugin must not report it from `play()` before the confirmation: the play then counts as started, and the template forwards a late confirmation.
 - Report `TRACK_START` only for the track that `load_track()` received. Do not report it for media that another application started.
