@@ -1202,6 +1202,107 @@ class TestStopBeforeTheStart(unittest.TestCase):
         self.assertEqual(player.seen, [])
 
 
+class TestStopDuringASwitch(unittest.TestCase):
+    """One ``stop()`` can end two tracks: the host loads b while a plays,
+    and stops before the player confirms the start of b."""
+
+    A = "file://a"
+    B = "file://b"
+    C = "file://c"
+
+    def switch(self, *stop_results):
+        player = _Player(*stop_results)
+        player.start(self.A)
+        player.confirm_start()
+        player.start(self.B)
+        player.seen.clear()
+        return player
+
+    def test_both_ends_report_stopped_before_the_helper_runs(self):
+        player = self.switch(True, False)
+        helper, release = player._stop_late_start, threading.Event()
+        player._stop_late_start = \
+            lambda play: release.wait(5) and helper(play)
+        self.assertTrue(player.stop())
+        player.report_track_end(uri=self.A)
+        player.confirm_start()
+        player.report_track_end(uri=self.B)
+        self.assertEqual(player.stop_threads, ["MainThread"])
+        release.set()
+        player.join_helper()
+        self.assertEqual(player.seen, [(STOPPED, self.A), (STOPPED, self.B)])
+
+    def test_the_new_track_ends_with_no_start(self):
+        """The player drops the load of b and reports its end."""
+        player = self.switch(True)
+        self.assertTrue(player.stop())
+        player.report_track_end(uri=self.A)
+        player.report_track_end(uri=self.B)
+        self.assertEqual(player.seen, [(STOPPED, self.A), (STOPPED, self.B)])
+        self.assertIsNone(player._late_stop)
+
+    def test_both_ends_report_stopped_after_the_helper_stopped_the_player(self):
+        """A remote player: the first stop command did not take."""
+        player = self.switch(False, True)
+        self.assertFalse(player.stop())
+        player.confirm_start()
+        player.join_helper()
+        player.report_track_end(uri=self.A)
+        player.report_track_end(uri=self.B)
+        self.assertEqual(player.seen, [(STOPPED, self.A), (STOPPED, self.B)])
+
+    def test_the_next_play_ends_by_itself(self):
+        for confirms in (True, False):
+            with self.subTest(c_confirms_its_start=confirms):
+                player = self.switch(True)
+                player.stop()
+                player.report_track_end(uri=self.A)
+                player.report_track_end(uri=self.B)
+                player.seen.clear()
+                player.start(self.C)
+                if confirms:
+                    player.confirm_start()
+                player.report_track_end(uri=self.C)
+                self.assertEqual(player.seen[-1], (END_OF_MEDIA, self.C))
+
+    def test_a_late_end_after_the_next_play_reports_stopped_one_time(self):
+        """The host opens c before the player reports the end of a."""
+        player = _Player(True)
+        player.start(self.A)
+        player.confirm_start()
+        self.assertTrue(player.stop())
+        player.start(self.C)
+        player.seen.clear()
+        player.report_track_end(uri=self.A)
+        player.report_track_end(uri=self.C)
+        self.assertEqual(player.seen, [(STOPPED, self.A),
+                                       (END_OF_MEDIA, self.C)])
+
+    def test_a_start_from_another_application_ends_by_itself(self):
+        """The stop took, and the player starts again with no verb of the
+        host: this start is forwarded, so its end is a natural end."""
+        player = _Player(True)
+        player.start(self.A)
+        player.confirm_start()
+        self.assertTrue(player.stop())
+        player.report_track_end(uri=self.A)
+        player.confirm_start()
+        player.report_track_end(uri=self.A)
+        self.assertEqual(player.seen, [
+            (TRACK_START, self.A), (STOPPED, self.A),
+            (TRACK_START, self.A), (END_OF_MEDIA, self.A)])
+
+    def test_a_stop_that_did_not_take_holds_no_play(self):
+        """Two ends after a stop that did not take: no start was in
+        flight, so both are natural ends."""
+        player = self.switch(False)
+        self.assertFalse(player.stop())
+        player.report_track_end(uri=self.A)
+        player.report_track_end(uri=self.B)
+        self.assertEqual(player.seen, [(END_OF_MEDIA, self.A),
+                                       (END_OF_MEDIA, self.B)])
+
+
 class TestPlayCount(unittest.TestCase):
     """``__init_subclass__`` wraps ``load_track`` and ``play`` so that the
     template counts the plays."""

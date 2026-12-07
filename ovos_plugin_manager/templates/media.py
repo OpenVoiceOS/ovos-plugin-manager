@@ -132,6 +132,8 @@ class MediaBackend(metaclass=ABCMeta):
     # after stop(). _play_id counts them. _started_play is the play of
     # the last TRACK_START, _stopped_play is the play that stop() ended,
     # and _late_play is the play whose late start the helper stops.
+    # _halted_play is the play that a stop holds: _stop() took, or the
+    # helper stopped its late start, and no start was forwarded since.
     # Play 0 is the state before the first play: it counts as started
     # and stopped, so nothing is in flight.
     # Class defaults, because a legacy AudioBackend class that shares a
@@ -142,6 +144,7 @@ class MediaBackend(metaclass=ABCMeta):
     _stopped_play = 0
     _stop_deadline = 0.0
     _late_play = None
+    _halted_play = None
     _late_stop: Optional[threading.Thread] = None
     _shut_down = False
 
@@ -253,6 +256,7 @@ class MediaBackend(metaclass=ABCMeta):
             # is internal state that governs later reports, not a report,
             # so a backend with no reporter bound must still clear it.
             self._stop_requested = False
+            self._halted_play = None
         if self._event_reporter is None:
             LOG.debug(f"{self.__class__.__name__} not bound to an event "
                       f"reporter, dropping {event}")
@@ -278,6 +282,7 @@ class MediaBackend(metaclass=ABCMeta):
                     or self._started_play == play_id:
                 return
             self._stop_requested = True
+            self._halted_play = play_id
             try:
                 self._stop()
             except Exception:
@@ -306,7 +311,9 @@ class MediaBackend(metaclass=ABCMeta):
           engine-reported failure MUST be passed here - it must never be
           mapped to a natural end just because the process/session exited.
         - ``error`` is None and ``stop()`` was called since the last
-          report: reports ``PlaybackEvent.STOPPED``.
+          report, or ``stop()`` ended the current play: reports
+          ``PlaybackEvent.STOPPED``. A player can end two tracks for one
+          ``stop()``, when the stop comes during a switch.
         - otherwise: reports ``PlaybackEvent.END_OF_MEDIA``.
 
         Always clears the pending explicit-stop flag afterward, whichever
@@ -323,7 +330,8 @@ class MediaBackend(metaclass=ABCMeta):
         try:
             if error is not None:
                 self.report(PlaybackEvent.ERROR, error=str(error), uri=uri)
-            elif self._stop_requested:
+            elif self._stop_requested \
+                    or self._halted_play == self._play_id:
                 self.report(PlaybackEvent.STOPPED, uri=uri)
             else:
                 self.report(PlaybackEvent.END_OF_MEDIA, uri=uri)
@@ -395,6 +403,7 @@ class MediaBackend(metaclass=ABCMeta):
         self._stopped_play = play
         self._stop_deadline = monotonic() + self._LATE_START_WINDOW
         self._stop_requested = True
+        self._halted_play = play
         stopped = False
         try:
             stopped = self._stop()
@@ -407,6 +416,7 @@ class MediaBackend(metaclass=ABCMeta):
                 # must not second-guess a reported fact: the playlist
                 # would stop advancing with nothing in the log to say why.
                 self._stop_requested = False
+                self._halted_play = None
         return stopped
 
     @abstractmethod
