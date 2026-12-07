@@ -17,6 +17,7 @@
 import ast
 import inspect
 import threading
+import time
 import unittest
 from unittest.mock import MagicMock, call, patch
 
@@ -743,6 +744,18 @@ class _Player(MediaBackend):
         assert not self._late_stop.is_alive(), "the helper did not end"
 
 
+class _LegacyPlayer(_Player):
+    """A legacy AudioBackend class that shares a backend base class: it
+    does not call ``MediaBackend.__init__``."""
+
+    def __init__(self, *stop_results):
+        self.stop_results = list(stop_results)
+        self.stop_threads = []
+        self.uri = None
+        self._event_reporter = None
+        self._stop_requested = False
+
+
 class TestStopBeforeTheStart(unittest.TestCase):
     """``stop()`` ends the play that the last ``load_track()`` or ``play()``
     call asked for, also when the player confirms its start afterwards."""
@@ -1092,21 +1105,36 @@ class TestPlayCount(unittest.TestCase):
         self.assertEqual(backend._play_id, 2)
 
     def test_a_class_that_skips_the_template_constructor(self):
-        """A legacy AudioBackend class that shares a backend base class."""
-        class Legacy(_Player):
-            def __init__(self):
-                self.stop_results = [False, True]
-                self.stop_threads = []
-                self.uri = None
-                self._event_reporter = None
-                self._stop_requested = False
-
-        legacy = Legacy()
+        legacy = _LegacyPlayer(False, True)
         legacy.start("file://a")
         self.assertFalse(legacy.stop())
         legacy.confirm_start()
         legacy.join_helper()
         self.assertEqual(legacy.stop_threads, ["MainThread", HELPER])
+
+    def test_two_legacy_backends_share_no_state(self):
+        """A slow second stop of one backend does not hold up the other."""
+        in_stop = threading.Event()
+
+        def slow_stop():
+            in_stop.set()
+            time.sleep(0.5)
+            return True
+
+        slow, other = _LegacyPlayer(False, slow_stop), _LegacyPlayer(True)
+        slow.start("file://a")
+        slow.stop()
+        slow.confirm_start()
+        self.assertTrue(in_stop.wait(5), "the helper did not call _stop()")
+        began = time.monotonic()
+        other.play()
+        waited = time.monotonic() - began
+        self.assertTrue(slow._late_stop.is_alive(), "the second stop ended")
+        self.assertLess(waited, 0.1)
+        self.assertEqual((slow._play_id, other._play_id), (2, 1))
+        self.assertEqual((slow._stopped_play, other._stopped_play), (2, None))
+        self.assertIsNone(other._late_stop)
+        slow.join_helper()
 
 
 class _RecordingBus:

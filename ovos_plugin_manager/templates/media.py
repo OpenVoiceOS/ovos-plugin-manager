@@ -122,12 +122,12 @@ class MediaBackend(metaclass=ABCMeta):
     # A play is what one load_track() or play() call asks for: _play_id
     # counts them, _started_play is the play of the last forwarded
     # TRACK_START, and _stopped_play is the play that stop() ended.
-    # Class attributes, because a legacy AudioBackend class that shares a
-    # backend base class does not call MediaBackend.__init__.
+    # Class defaults, because a legacy AudioBackend class that shares a
+    # backend base class does not call MediaBackend.__init__. Each write
+    # goes to the instance.
     _play_id = 0
     _started_play = 0
     _stopped_play = None
-    _play_lock = threading.Lock()
     _late_stop: Optional[threading.Thread] = None
     _shut_down = False
 
@@ -138,7 +138,12 @@ class MediaBackend(metaclass=ABCMeta):
         self.meta = {}
         self._event_reporter: Optional[Callable[..., None]] = None
         self._stop_requested = False
-        self._play_lock = threading.Lock()
+
+    @property
+    def _play_lock(self) -> threading.Lock:
+        """The lock of this backend, made on first use: ``setdefault`` on
+        the instance dict is atomic, so two threads get the same lock."""
+        return self.__dict__.setdefault("_play_lock", threading.Lock())
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
