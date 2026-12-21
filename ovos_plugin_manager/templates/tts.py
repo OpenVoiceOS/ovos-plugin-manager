@@ -603,6 +603,7 @@ class StreamingTTSCallbacks:
     def __init__(self, bus, play_args=None, tts_config=None):
         self.bus = bus
         self.config = tts_config or {}
+        play_args = play_args or self.config.get("play_args")
         if not play_args:
             # Check for the best available player depending on the system's audio server.
             # anything that accepts audio via stdin should work

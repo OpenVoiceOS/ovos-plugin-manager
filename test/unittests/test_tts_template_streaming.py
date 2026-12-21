@@ -466,6 +466,17 @@ class TestStreamingTTSCallbacks(unittest.TestCase):
         emitted_types = [c.args[0].msg_type for c in bus.emit.call_args_list]
         self.assertNotIn("ovos.common_play.duck", emitted_types)
 
+    def test_play_args_from_the_tts_config(self) -> None:
+        """The plugin config picks the player (ovos-plugin-manager #218)."""
+        cb = StreamingTTSCallbacks(bus=MagicMock(),
+                                   tts_config={"play_args": ["pw-cat", "-p", "-"]})
+        self.assertEqual(cb.play_args, ["pw-cat", "-p", "-"])
+
+    def test_play_args_argument_wins_over_the_config(self) -> None:
+        cb = StreamingTTSCallbacks(bus=MagicMock(), play_args=["cat", "-"],
+                                   tts_config={"play_args": ["pw-cat", "-"]})
+        self.assertEqual(cb.play_args, ["cat", "-"])
+
     def test_no_player_raises(self) -> None:
         """StreamingTTSCallbacks raises RuntimeError when no audio player found."""
         bus: MagicMock = MagicMock()
