@@ -596,6 +596,12 @@ class TestUtils(unittest.TestCase):
         self.assertIs(load_plugin("my-plugin ", None), fake_cls)
         self.assertIs(load_plugin(" my-plugin\n", None), fake_cls)
 
+    @patch("ovos_plugin_manager.utils.find_plugins")
+    def test_load_plugin_with_no_name_returns_none(self, mock_find):
+        from ovos_plugin_manager.utils import load_plugin
+        mock_find.return_value = {}
+        self.assertIsNone(load_plugin(None, None))
+
     def test_read_write_stream(self):
         from ovos_plugin_manager.utils import ReadWriteStream
 

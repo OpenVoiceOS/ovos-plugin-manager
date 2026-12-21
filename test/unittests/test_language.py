@@ -214,6 +214,28 @@ class TestLangTranslationFactory(unittest.TestCase):
         self.assertEqual(plug_instance, plug)
 
     @patch("ovos_plugin_manager.utils.config.Configuration", return_value={"lang": "en-US"})
+    @patch("ovos_plugin_manager.language.load_tx_plugin")
+    def test_create_strips_whitespace_from_the_module_name(self, load_plugin, _config):
+        from ovos_plugin_manager.language import OVOSLangTranslationFactory
+        plugin_class = Mock()
+        load_plugin.return_value = plugin_class
+        config = {
+            "language": {
+                "translation_module": "ovos-translate-plugin-deepl ",
+                "ovos-translate-plugin-deepl": {"api_key": "K"},
+            }
+        }
+
+        OVOSLangTranslationFactory.create(config)
+
+        load_plugin.assert_called_once_with("ovos-translate-plugin-deepl")
+        plugin_class.assert_called_once_with(config={
+            "api_key": "K",
+            "module": "ovos-translate-plugin-deepl",
+            "lang": "en-US",
+        })
+
+    @patch("ovos_plugin_manager.utils.config.Configuration", return_value={"lang": "en-US"})
     def test_create_fallback(self, _):
         from ovos_plugin_manager.language import OVOSLangTranslationFactory
         real_get_class = OVOSLangTranslationFactory.get_class
