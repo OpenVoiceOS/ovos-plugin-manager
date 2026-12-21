@@ -1512,12 +1512,15 @@ class TestPlayAfterAnEnd(unittest.TestCase):
     """A host that calls play() with no load_track() (ovos-plugin-manager
     #511): after a natural end, play() opens the next play."""
 
-    def _round(self, reload_between):
+    def _round(self, reload_between, end_event="end"):
         player = _Player(False)
         player.load_track("file://a")
         player.play()
         player.confirm_start()
-        player.report_track_end(uri="file://a")
+        if end_event == "error":
+            player.report(PlaybackEvent.ERROR, error="boom", uri="file://a")
+        else:
+            player.report_track_end(uri="file://a")
         if reload_between:
             player.load_track("file://a")
         player.play()
@@ -1530,6 +1533,11 @@ class TestPlayAfterAnEnd(unittest.TestCase):
 
     def test_play_after_a_natural_end_gets_the_stop_before_start_rule(self):
         player = self._round(reload_between=False)
+        self.assertEqual(player.seen, [])
+        self.assertEqual(len(player.stop_threads), 2)
+
+    def test_play_after_an_error_gets_the_stop_before_start_rule(self):
+        player = self._round(reload_between=False, end_event="error")
         self.assertEqual(player.seen, [])
         self.assertEqual(len(player.stop_threads), 2)
 
