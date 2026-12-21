@@ -52,7 +52,8 @@ def _opens_play(name, verb):
         if getattr(type(self), name) is opener:
             with self._play_lock:
                 if name == "load_track" \
-                        or self._stopped_play == self._play_id:
+                        or self._play_id in (self._stopped_play,
+                                             self._ended_play):
                     self._play_id += 1
         return verb(self, *args, **kwargs)
     opener.opens_play = True
@@ -129,7 +130,7 @@ class MediaBackend(metaclass=ABCMeta):
     _LATE_START_WINDOW = 30.0
 
     # A play is what one load_track() call asks for, or a play() call
-    # after stop(). _play_id counts them. _started_play is the play of
+    # after stop() or after the play ended. _play_id counts them. _started_play is the play of
     # the last TRACK_START, _stopped_play is the play that stop() ended,
     # and _late_play is the play whose late start the helper stops.
     # _halted_play is the play that a stop holds: _stop() took, or the
@@ -142,6 +143,7 @@ class MediaBackend(metaclass=ABCMeta):
     _play_id = 0
     _started_play = 0
     _stopped_play = 0
+    _ended_play = 0
     _stop_deadline = 0.0
     _late_play = None
     _halted_play = None
@@ -233,6 +235,8 @@ class MediaBackend(metaclass=ABCMeta):
         the host must not end a thread of the player or stop a verb half
         way.
         """
+        if event in (PlaybackEvent.END_OF_MEDIA, PlaybackEvent.ERROR):
+            self._ended_play = self._play_id
         if event == PlaybackEvent.TRACK_START:
             # One read: the host can open the next play while this runs.
             play = self._play_id

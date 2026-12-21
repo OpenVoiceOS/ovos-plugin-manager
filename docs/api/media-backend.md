@@ -32,7 +32,7 @@ One `stop()` can end two tracks: the host loads a track while another plays, and
 
 A player can confirm a start after the host called `stop()`: a remote device that had no session yet, or a start event that was in flight. The template handles this case. A plugin keeps no state for it.
 
-A **play** is what one `load_track()` call asks for. `play()` continues that play. After `stop()`, `play()` asks for a new play. `stop()` ends the current play. A natural end does not: `play()` with no `load_track()` after it continues the play that ended.
+A **play** is what one `load_track()` call asks for. `play()` continues that play. After `stop()` or after the play ended (`END_OF_MEDIA` or `ERROR`), `play()` asks for a new play. `stop()` ends the current play.
 
 After `stop()` of a play whose start the player has not confirmed, the first `TRACK_START` that arrives before the next `load_track()` or `play()` and within 30 seconds is not forwarded: the template calls `_stop()` again on a helper thread, and the end of that play reports `STOPPED`.
 
