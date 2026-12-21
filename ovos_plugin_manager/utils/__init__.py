@@ -275,6 +275,7 @@ def load_plugin(plug_name: str, plug_type: Optional[PluginTypes] = None):
     Returns:
         The loaded plugin object if found; otherwise, None.
     """
+    plug_name = plug_name.strip()  # a config file can hold a trailing space
     plugins = find_plugins(plug_type)
     if plug_name in plugins:
         return plugins[plug_name]
