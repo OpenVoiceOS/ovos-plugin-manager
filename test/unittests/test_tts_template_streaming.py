@@ -477,6 +477,10 @@ class TestStreamingTTSCallbacks(unittest.TestCase):
                                    tts_config={"play_args": ["pw-cat", "-"]})
         self.assertEqual(cb.play_args, ["cat", "-"])
 
+    def test_string_play_args_are_split_at_init(self) -> None:
+        cb = StreamingTTSCallbacks(bus=MagicMock(), play_args="cat -")
+        self.assertEqual(cb.play_args, ["cat", "-"])
+
     def test_no_player_raises(self) -> None:
         """StreamingTTSCallbacks raises RuntimeError when no audio player found."""
         bus: MagicMock = MagicMock()

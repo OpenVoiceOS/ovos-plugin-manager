@@ -242,8 +242,11 @@ Return `(list_of_audio_files, list_of_phoneme_strings)` for `sentence`.
     "ovos-tts-plugin-piper": {
       "voice": "en_US-amy-medium",
       "enable_cache": true,
-      "sentence_tokenize": true
+      "sentence_tokenize": true,
+      "play_args": ["ffplay", "-autoexit", "-nodisp", "-"]
     }
   }
 }
 ```
+
+For `StreamingTTS`, `play_args` selects the audio player. Use a list of command arguments, or a command string that `shlex.split` can parse. The player reads streamed audio from standard input. An explicit `play_args` argument takes priority over this config value. Without either value, the template chooses the first available player in this order: `ffplay`, `paplay`, then `aplay`. It adds the arguments required by that player and `-` for standard input.
