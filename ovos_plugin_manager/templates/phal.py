@@ -25,15 +25,14 @@ class PHALValidator:
 
 class PHALPlugin(Thread):
     """
-    Base class for PHAL plugins, which run inside the ``ovos-PHAL`` service.
+    This base class is intended to be used to interface with the hardware
+    that is running OpenVoiceOS.  It calls the ``on_*`` handlers below when
+    the assistant records, speaks, sleeps and wakes up.
+    All of the handlers are optional and for convenience only
 
-    A PHAL plugin is a background ``Thread`` with access to the message bus
-    (``self.bus``); subclasses wire their own bus handlers and override
-    :meth:`run` for any main loop.
-
-    This base does not wire any bus events. Hardware enclosure plugins mix in
-    ``EnclosureProtocolListener`` from ``ovos-ui-enclosure-protocol`` for the
-    ``enclosure.*`` commands and the record/speak/wake/sleep lifecycle.
+    The ``enclosure.*`` messages are not handled here. A plugin that reacts to
+    them creates an ``EnclosureProtocolListener`` from
+    ``ovos-ui-enclosure-protocol`` with one callback per message.
     """
     validator = PHALValidator
 
@@ -46,7 +45,27 @@ class PHALPlugin(Thread):
         self.bus = bus or get_mycroft_bus()
         self.log = LOG
         self.name = name
+        self._registered_handlers = []
+
+        self.register_core_events()
+
         self.start()
+
+    def _on(self, topic, handler):
+        """Register a bus handler and remember it so `shutdown` can remove
+        the exact (topic, handler) pair it registered."""
+        self.bus.on(topic, handler)
+        self._registered_handlers.append((topic, handler))
+
+    def register_core_events(self):
+        # audio events
+        self._on('recognizer_loop:record_begin', self.on_record_begin)
+        self._on('recognizer_loop:record_end', self.on_record_end)
+        self._on("recognizer_loop:sleep", self.on_sleep)
+        self._on('recognizer_loop:audio_output_start', self.on_audio_output_start)
+        self._on('recognizer_loop:audio_output_end', self.on_audio_output_end)
+        self._on("mycroft.awoken", self.on_awake)
+        self._on("speak", self.on_speak)
 
     @classproperty
     def runtime_requirements(cls):
@@ -78,10 +97,45 @@ class PHALPlugin(Thread):
         self.bus.emit(Message(f"{skill_id}.{msg_type}", msg_data, {"skill_id": skill_id}))
 
     def shutdown(self):
+        for topic, handler in self._registered_handlers:
+            self.bus.remove(topic, handler)
+        self._registered_handlers = []
+
         self._running = False
 
     def run(self):
-        ''' plugin main loop, override if needed '''
+        ''' start enclosure '''
+        pass
+
+    # Audio Events
+    def on_record_begin(self, message=None):
+        ''' listening started '''
+        pass
+
+    def on_record_end(self, message=None):
+        ''' listening ended '''
+        pass
+
+    def on_audio_output_start(self, message=None):
+        ''' speaking started '''
+        pass
+
+    def on_audio_output_end(self, message=None):
+        ''' speaking started '''
+        pass
+
+    def on_awake(self, message=None):
+        ''' on wakeup animation '''
+        pass
+
+    def on_sleep(self, message=None):
+        ''' on naptime animation '''
+        # TODO naptime skill animation should be ond here
+        pass
+
+    def on_speak(self, message=None):
+        ''' on speak messages, intended for enclosures that disregard
+        visemes '''
         pass
 
 

@@ -1,6 +1,6 @@
 from typing import Optional, Union
 from ovos_config.config import Configuration
-from ovos_spec_tools import standardize_lang, lang_distance
+from ovos_spec_tools import standardize_lang, lang_matches
 from ovos_utils.log import LOG
 from ovos_plugin_manager.utils import load_plugin, find_plugins, PluginTypes, PluginConfigTypes
 
@@ -49,7 +49,7 @@ def get_plugin_config(config: Optional[dict] = None, section: str = None,
         # With some exceptions, plugins will want a `lang` value. If it was not
         # set in the section or module config, use the default top-level config.
         config.setdefault('lang', lang)
-    LOG.debug(f"Loaded configuration: {config}")
+    LOG.debug("Loaded configuration: %s", config)
     return config
 
 
@@ -68,7 +68,7 @@ def get_valid_plugin_configs(configs: dict, lang: str,
         # Check other dialects of the requested language
         base_lang = standardize_lang(lang)
         for language, confs in configs.items():
-            if lang_distance(base_lang, language) < 10:
+            if lang_matches(base_lang, language):
                 for config in confs:
                     try:
                         if language != lang:
@@ -105,7 +105,7 @@ def sort_plugin_configs(configs: dict) -> dict:
             LOG.exception(f"Invalid plugin data: {plug_name}")
             bad_plugs.append(plug_name)
 
-    for plug_name in [p for p in bad_plugs if p in configs]:
+    for plug_name in bad_plugs:
         configs.pop(plug_name)
 
     LOG.debug(configs)
@@ -116,20 +116,13 @@ def load_plugin_configs(plug_name: str,
                         plug_type: Optional[PluginConfigTypes] = None,
                         normalize_language_keys: bool = False) -> \
         Union[dict, list]:
-    """
-    Load a specific plugin's valid configurations.
+    """Return the configurations that plugin `plug_name` ships.
 
-    Arguments:
-        plug_type: (str) plugin type name. Ex. "mycroft.plugin.tts".
-        plug_name: (str) specific plugin name
-        normalize_language_keys: (bool) If true, normalize dict keys as langs
-    Returns:
-        Loaded configuration dict, list of dicts, or None
-        if no matching object was found.
+    With `normalize_language_keys` the keys are standardized as language tags.
     """
     config = load_plugin(plug_name + ".config", plug_type)
     if normalize_language_keys:
-        return {standardize_lang(lang): v for lang, v in config.items()}
+        return {standardize_lang(lang): v for lang, v in (config or {}).items()}
     return config
 
 
@@ -155,8 +148,7 @@ def get_plugin_supported_languages(plug_type: PluginTypes) -> dict:
         configs = load_plugin_configs(plug, PluginConfigTypes(f"{plug_type.value}.config")) or {}
         for lang, config in configs.items():
             lang = standardize_lang(lang)
-            lang_configs.setdefault(lang, list())
-            lang_configs[lang].append(plug)
+            lang_configs.setdefault(lang, []).append(plug)
     return lang_configs
 
 
@@ -182,7 +174,7 @@ def get_plugin_language_configs(plug_type: PluginTypes, lang: str,
         if include_dialects:
             macro = standardize_lang(lang)
             for language, configs in plug_configs.items():
-                if lang_distance(macro, language) < 10:
+                if lang_matches(macro, language):
                     plugin_configs[plug] += configs
         elif lang in plug_configs:
             plugin_configs[plug] += plug_configs[lang]

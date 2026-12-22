@@ -16,7 +16,7 @@ class TestOCP(unittest.TestCase):
     TEST_CONFIG = {"test": True}
     CONFIG_SECTION = ""
 
-    @patch("ovos_plugin_manager.utils.find_plugins")
+    @patch("ovos_plugin_manager.ocp.find_plugins")
     def test_find_plugins(self, find_plugins):
         from ovos_plugin_manager.ocp import find_ocp_plugins
         find_ocp_plugins()

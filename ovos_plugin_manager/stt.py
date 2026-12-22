@@ -9,26 +9,13 @@ from ovos_plugin_manager.templates.stt import STT, StreamingSTT, StreamThread
 
 
 def find_stt_plugins() -> Dict[str, Type[STT]]:
-    """
-    Discover installed STT plugins available via the plugin manager.
-    
-    Returns:
-        A dictionary mapping plugin entrypoint names to the uninstantiated STT plugin class (`Type[STT]`).
-    """
+    """Map the name of each installed STT plugin to its class."""
     from ovos_plugin_manager.utils import find_plugins
     return find_plugins(PluginTypes.STT)
 
 
 def load_stt_plugin(module_name: str) -> Type[STT]:
-    """
-    Return the uninstantiated STT plugin class for the given plugin entrypoint name.
-    
-    Parameters:
-        module_name (str): Plugin entrypoint name to load.
-    
-    Returns:
-        Type[STT]: The STT plugin class corresponding to module_name.
-    """
+    """Return the class of STT plugin `module_name`, or None when it is not installed."""
     from ovos_plugin_manager.utils import load_plugin
     return load_plugin(module_name, PluginTypes.STT)
 
