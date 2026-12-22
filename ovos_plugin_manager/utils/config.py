@@ -28,6 +28,8 @@ def get_plugin_config(config: Optional[dict] = None, section: str = None,
     config = (config.get('intentBox', {}).get(section) or config.get(section)
               or config) if section else config
     module = module or config.get('module')
+    if isinstance(module, str):
+        module = module.strip()
     if module:
         module_config = dict(config.get(module) or dict())
         module_config.setdefault('module', module)

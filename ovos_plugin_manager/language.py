@@ -158,6 +158,9 @@ class OVOSLangTranslationFactory:
         if "language" in config:
             config = config["language"]
         lang_module = config.get("translation_module", config.get("module"))
+        if isinstance(lang_module, str):
+            lang_module = lang_module.strip()
+            config["translation_module"] = lang_module
         if not lang_module:
             raise ValueError("`language.translation_module` not configured")
         return load_tx_plugin(lang_module)
@@ -178,6 +181,9 @@ class OVOSLangTranslationFactory:
         if "language" in config:
             config = config["language"]
         lang_module = config.get("translation_module", config.get("module"))
+        if isinstance(lang_module, str):
+            lang_module = lang_module.strip()
+            config["translation_module"] = lang_module
         cfg = config.get(lang_module, {})
         fallback = cfg.get("fallback_module")
         try:
