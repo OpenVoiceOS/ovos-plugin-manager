@@ -31,17 +31,19 @@ AbstractSolver(
 
 | Attribute | Description |
 |---|---|
-| `default_lang` | Internal language (BCP-47). With `enable_tx`, queries not in `supported_langs` are auto-translated. A regional variant of a supported language (`en-US` for `en`) is not translated. |
+| `default_lang` | Internal language (BCP-47). With `enable_tx`, queries not in `supported_langs` are auto-translated. A regional variant of a supported language (`en-US` for `en`) is not translated. A variant in another script (`zh-TW` for `zh-CN`) is translated. |
 | `supported_langs` | Languages the plugin natively supports (from config). |
 | `enable_tx` | If `True`, inputs are translated to `default_lang` and outputs translated back. |
-| `enable_cache` | Cache results on disk via `JsonStorageXDG`. |
+| `enable_cache` | Cache results on disk via `JsonStorageXDG`. The key is the text of the query only, so one text gets the same answer in each language and with all `units`. A missing answer is stored too. With `enable_tx`, `stream_utterances` also uses this cache. |
 | `priority` | Solver priority (lower = higher priority). Default 50. |
 
 ### Auto-translation decorators
 
 `@auto_translate(translate_keys=[...])` and `@auto_detect_lang(text_keys=[...])` can be
-applied to solver methods to transparently handle translation. After a translation the
-decorated method gets `lang=default_lang`, the language of the text it receives.
+applied to solver methods to transparently handle translation. When any text of the call
+is translated, the decorated method gets `lang=default_lang`. When no text is translated,
+for example because the translator fails, it gets the language of the user. Empty text is
+not translated.
 
 ---
 

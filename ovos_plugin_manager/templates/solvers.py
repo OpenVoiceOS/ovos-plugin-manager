@@ -34,7 +34,7 @@ def _is_supported(solver: AbstractSolver, lang: str) -> bool:
 def auto_translate(translate_keys: List[str], translate_str_args=True):
     """ Decorator to ensure all kwargs in 'translate_keys' are translated to self.default_lang.
     data returned by the decorated function will be translated back to original language
-    the decorated function gets the language of the text it receives: self.default_lang after a translation
+    the decorated function gets lang=self.default_lang if any text was translated, else the language of the user
      NOTE: not meant to be used outside solver plugins"""
 
     def func_decorator(func):
@@ -54,6 +54,8 @@ def auto_translate(translate_keys: List[str], translate_str_args=True):
                 LOG.debug(f"skipping translation, 'lang': {lang} is supported by {func}")
                 return func(*args, **kwargs)
 
+            translated = []  # stays empty if the translator fails or finds no text to translate
+
             # translate string arguments
             if translate_str_args:
                 args = list(args)
@@ -63,7 +65,8 @@ def auto_translate(translate_keys: List[str], translate_str_args=True):
                             f"translating string argument with index: '{idx}' from {lang} to {solver.default_lang} for func: {func}")
                         args[idx] = _do_tx(solver, arg,
                                            source_lang=lang,
-                                           target_lang=solver.default_lang)
+                                           target_lang=solver.default_lang,
+                                           translated=translated)
 
             # translate input keys
             for k in translate_keys:
@@ -72,10 +75,11 @@ def auto_translate(translate_keys: List[str], translate_str_args=True):
                     continue
                 kwargs[k] = _do_tx(solver, v,
                                    source_lang=lang,
-                                   target_lang=solver.default_lang)
+                                   target_lang=solver.default_lang,
+                                   translated=translated)
 
-            # the text is in default_lang from here on, a nested decorator must not translate it again
-            kwargs["lang"] = solver.default_lang
+            # a nested decorator must not translate the text again
+            kwargs["lang"] = solver.default_lang if translated else lang
             out = func(*args, **kwargs)
 
             # reverse translate
@@ -719,7 +723,8 @@ class EntailmentSolver(AbstractSolver):
         return self.check_entailment(premise, hypothesis, lang=lang)
 
 
-def _do_tx(solver, data: Any, source_lang: str, target_lang: str) -> Any:
+def _do_tx(solver, data: Any, source_lang: str, target_lang: str,
+           translated: Optional[List[str]] = None) -> Any:
     """
     Translate the given data from source language to target language using the provided solver.
 
@@ -728,31 +733,41 @@ def _do_tx(solver, data: Any, source_lang: str, target_lang: str) -> Any:
         data (Any): The data to translate. Can be a string, list, dictionary, or tuple.
         source_lang (str): The source language code.
         target_lang (str): The target language code.
+        translated (Optional[List[str]]): Collects the strings that the solver translated.
 
     Returns:
         Any: The translated data in the same structure as the input data.
     """
     if isinstance(data, str):
+        if not data.strip():
+            return data  # a translator can return text for an empty string
         try:
-            return solver.translate(data,
-                                    source_lang=source_lang, target_lang=target_lang)
+            out = solver.translate(data,
+                                   source_lang=source_lang, target_lang=target_lang)
         except Exception as e:
             LOG.error(f"Failed to translate '{data}' - ({e})")
             return data
+        if translated is not None:
+            translated.append(data)
+        return out
 
     elif isinstance(data, list):
         for idx, e in enumerate(data):
-            data[idx] = _do_tx(solver, e, source_lang=source_lang, target_lang=target_lang)
+            data[idx] = _do_tx(solver, e, source_lang=source_lang, target_lang=target_lang,
+                               translated=translated)
     elif isinstance(data, dict):
         for k, v in data.items():
-            data[k] = _do_tx(solver, v, source_lang=source_lang, target_lang=target_lang)
+            data[k] = _do_tx(solver, v, source_lang=source_lang, target_lang=target_lang,
+                             translated=translated)
     elif isinstance(data, tuple) and len(data) == 2:
         if isinstance(data[0], str):
-            a = _do_tx(solver, data[0], source_lang=source_lang, target_lang=target_lang)
+            a = _do_tx(solver, data[0], source_lang=source_lang, target_lang=target_lang,
+                       translated=translated)
         else:
             a = data[0]
         if isinstance(data[1], str):
-            b = _do_tx(solver, data[1], source_lang=source_lang, target_lang=target_lang)
+            b = _do_tx(solver, data[1], source_lang=source_lang, target_lang=target_lang,
+                       translated=translated)
         else:
             b = data[1]
         return (a, b)

@@ -134,7 +134,6 @@ def test_stream_does_not_detect_the_language_when_translation_is_off():
     assert solver.asked == [("wie schnell ist das Licht", None, None)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-plugin-manager#531")
 def test_a_failed_translation_keeps_the_language_of_the_user():
     solver = ArgumentsSolver()
     solver.translator = BrokenTranslator()
@@ -142,7 +141,6 @@ def test_a_failed_translation_keeps_the_language_of_the_user():
     assert solver.asked == [("wie schnell ist das Licht", "de-DE", None)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-plugin-manager#531")
 def test_the_language_passed_to_a_chat_solver_is_the_language_of_the_messages():
     solver = EnglishChatSolver()
     question = "wie schnell ist das Licht"
@@ -150,7 +148,12 @@ def test_the_language_passed_to_a_chat_solver_is_the_language_of_the_messages():
     assert solver.asked in ([(question, "de-DE")], [(f"[en] {question}", "en")])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-plugin-manager#533")
+def test_a_chat_solver_gets_its_own_language_with_translated_messages():
+    solver = EnglishChatSolver()
+    solver.get_chat_completion(messages=[{"role": "user", "content": "wie gehts"}], lang="de-DE")
+    assert solver.asked == [("[en] wie gehts", "en")]
+
+
 @pytest.mark.parametrize("answer", ["", " "])
 def test_an_empty_answer_is_not_translated(answer):
     solver = ArgumentsSolver(answer)
