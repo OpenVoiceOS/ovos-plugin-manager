@@ -4,6 +4,7 @@ import inspect
 import os.path
 import re
 import shutil
+import shlex
 import subprocess
 import sys
 from os.path import isfile, join
@@ -603,6 +604,7 @@ class StreamingTTSCallbacks:
     def __init__(self, bus, play_args=None, tts_config=None):
         self.bus = bus
         self.config = tts_config or {}
+        play_args = play_args or self.config.get("play_args")
         if not play_args:
             # Check for the best available player depending on the system's audio server.
             # anything that accepts audio via stdin should work
@@ -616,7 +618,11 @@ class StreamingTTSCallbacks:
                 self.play_args += ["-autoexit", "-nodisp"]
             self.play_args += ["-"]
         else:
-            self.play_args = play_args
+            if isinstance(play_args, str):
+                play_args = shlex.split(play_args)
+            if not isinstance(play_args, (list, tuple)):
+                raise ValueError("play_args must be a command or a list of command arguments")
+            self.play_args = list(play_args)
         self._process = None
 
     def stream_start(self, message=None):
