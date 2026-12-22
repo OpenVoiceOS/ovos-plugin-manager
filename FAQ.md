@@ -18,7 +18,7 @@ uv run pytest test/ --cov=ovos_plugin_manager --cov-report=term-missing
 ## What test files cover the plugin templates?
 - `test/unittests/test_embeddings_templates.py` — `EmbeddingsDB`, `TextEmbedder`, `ImageEmbedder`, `FaceEmbedder`, `VoiceEmbedder` and all 30+ distance metrics (`EmbeddingsDB.distance` — `ovos_plugin_manager/templates/embeddings.py:211`)
 - `test/unittests/test_media_templates.py` — `MediaBackend`, `AudioPlayerBackend`, `VideoPlayerBackend`, `WebPlayerBackend` and remote variants (`ovos_plugin_manager/templates/media.py`)
-- `test/unittests/test_phal_template_extended.py` — `PHALPlugin` mouth events, all stub handlers, shutdown, `runtime_requirements` (`ovos_plugin_manager/templates/phal.py`)
+- `test/unittests/test_phal_template_extended.py` — `PHALPlugin` core event subscriptions, stub handlers, shutdown, `runtime_requirements` (`ovos_plugin_manager/templates/phal.py`)
 - `test/unittests/test_tts_template_streaming.py` — `ConcatTTS`, `StreamingTTS`, `StreamingTTSCallbacks`, `TTS.plugin_id`, `TTS._init_playback`, `TTS.viseme` (`ovos_plugin_manager/templates/tts.py`)
 - `test/unittests/test_thirdparty_sr.py` — `srAudioData.get_flac_data`, `srAudioFile` context manager, `AudioFileStream.read` (`ovos_plugin_manager/thirdparty/sr.py`)
 Or for development:

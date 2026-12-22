@@ -9,14 +9,10 @@ class TestPHALShutdownHandlerLeak(unittest.TestCase):
     """Regression tests for PHALPlugin.shutdown() removing exactly the
     handlers it registered on the bus.
 
-    Previously `shutdown()` called `bus.remove(topic, <handler>)` with a
-    hardcoded handler that in several cases did not match the callable
-    actually passed to `bus.on()` in `register_enclosure_namespace()` /
-    `register_core_events()` (e.g. "enclosure.mouth.talk" was registered
-    with `_on_mouth_talk` but removed with `on_talk`), and
-    "recognizer_loop:audio_output_end" was registered but never removed at
-    all. Since bus listener removal is an identity check on the handler,
-    those listeners survived `shutdown()` and kept reacting to events.
+    Bus listener removal is an identity check on the handler, so a
+    `bus.remove()` call with a different callable, or no call at all for a
+    topic, leaves a listener that keeps reacting to events after
+    `shutdown()`.
     """
 
     @patch("ovos_plugin_manager.templates.phal.Configuration", return_value={})
@@ -42,28 +38,25 @@ class TestPHALShutdownHandlerLeak(unittest.TestCase):
                               f"a listener for {topic} survived shutdown()")
 
     def test_shutdown_stops_dispatch_for_named_signatures(self):
-        # the two topics explicitly called out as broken: a mismatched
-        # handler pair (mouth.talk) and a topic missing from shutdown
-        # entirely (audio_output_end)
         from ovos_plugin_manager.templates.phal import PHALPlugin
         bus = FakeBus()
-        with patch.object(PHALPlugin, "on_talk") as mock_talk, \
+        with patch.object(PHALPlugin, "on_record_begin") as mock_begin, \
                 patch.object(PHALPlugin, "on_audio_output_end") as mock_end:
             plugin = self._make_plugin(bus=bus)
 
-            bus.emit(Message("enclosure.mouth.talk"))
+            bus.emit(Message("recognizer_loop:record_begin"))
             bus.emit(Message("recognizer_loop:audio_output_end"))
-            self.assertTrue(mock_talk.called)
+            self.assertTrue(mock_begin.called)
             self.assertTrue(mock_end.called)
-            mock_talk.reset_mock()
+            mock_begin.reset_mock()
             mock_end.reset_mock()
 
             plugin.shutdown()
 
-            bus.emit(Message("enclosure.mouth.talk"))
+            bus.emit(Message("recognizer_loop:record_begin"))
             bus.emit(Message("recognizer_loop:audio_output_end"))
-            self.assertFalse(mock_talk.called,
-                              "on_talk still fires after shutdown()")
+            self.assertFalse(mock_begin.called,
+                              "on_record_begin still fires after shutdown()")
             self.assertFalse(mock_end.called,
                               "on_audio_output_end still fires after shutdown()")
 

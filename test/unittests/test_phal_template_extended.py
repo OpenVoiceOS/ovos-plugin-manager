@@ -17,7 +17,10 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from ovos_plugin_manager.templates.phal import AdminPlugin, PHALPlugin, PHALValidator
+from ovos_bus_client.message import Message
+from ovos_utils.fakebus import FakeBus
+
+from ovos_plugin_manager.templates.phal import AdminPlugin, PHALPlugin
 
 
 def _make_plugin(name: str = "test-phal") -> PHALPlugin:
@@ -52,43 +55,70 @@ class TestPHALPluginRuntimeRequirements(unittest.TestCase):
         self.assertTrue(reqs.no_network_fallback)
 
 
-class TestPHALPluginIsBareBase(unittest.TestCase):
-    """The base wires no bus events and carries no enclosure/lifecycle handlers."""
+CORE_EVENTS = {
+    "recognizer_loop:record_begin": "on_record_begin",
+    "recognizer_loop:record_end": "on_record_end",
+    "recognizer_loop:sleep": "on_sleep",
+    "recognizer_loop:audio_output_start": "on_audio_output_start",
+    "recognizer_loop:audio_output_end": "on_audio_output_end",
+    "mycroft.awoken": "on_awake",
+    "speak": "on_speak",
+}
 
-    def test_no_bus_subscriptions_on_init(self) -> None:
-        """The base plugin does not wire any bus events on construction."""
-        plugin = _make_plugin()
-        self.assertEqual(plugin.bus.on.call_args_list, [])
 
-    def test_no_enclosure_abstraction_attributes(self) -> None:
-        """The dropped enclosure abstraction leaves no attributes behind."""
-        plugin = _make_plugin()
-        self.assertFalse(hasattr(plugin, "register_enclosure_namespace"))
-        self.assertFalse(hasattr(plugin, "register_core_events"))
-        self.assertFalse(hasattr(plugin, "mouth_events_active"))
-        self.assertFalse(hasattr(plugin, "on_eyes_on"))
-        self.assertFalse(hasattr(plugin, "on_weather_display"))
+class TestPHALPluginSubscriptions(unittest.TestCase):
+    """The base wires the core events and nothing from the enclosure protocol."""
 
-    def test_no_lifecycle_handlers(self) -> None:
-        """The record/speak/wake/sleep handlers moved to the listener mix-in."""
+    def test_only_core_events_are_wired(self) -> None:
+        """Construction subscribes to the seven core events only."""
         plugin = _make_plugin()
-        for name in ("on_record_begin", "on_record_end", "on_audio_output_start",
-                     "on_audio_output_end", "on_awake", "on_sleep", "on_speak"):
-            self.assertFalse(hasattr(plugin, name), name)
+        wired = {c.args[0]: c.args[1].__name__ for c in plugin.bus.on.call_args_list}
+        self.assertEqual(wired, CORE_EVENTS)
+        self.assertEqual(plugin.bus.on.call_count, len(CORE_EVENTS))
+
+    def test_core_handlers_do_nothing_by_default(self) -> None:
+        """Every core handler can be called with no message."""
+        plugin = _make_plugin()
+        for name in CORE_EVENTS.values():
+            with self.subTest(handler=name):
+                self.assertIsNone(getattr(plugin, name)())
+
+    def test_subclass_method_named_like_an_enclosure_handler_is_not_wired(self) -> None:
+        """An ``on_reset`` method of a plugin is its own: no message calls it."""
+        class Plugin(PHALPlugin):
+            on_reset = MagicMock()
+
+        bus = FakeBus()
+        with patch("ovos_plugin_manager.templates.phal.Configuration", return_value={}):
+            Plugin(bus=bus, name="test-phal", config={})
+        bus.emit(Message("enclosure.reset"))
+        Plugin.on_reset.assert_not_called()
+
+    def test_no_enclosure_attributes(self) -> None:
+        """The enclosure handlers and the mouth-event switch are gone."""
+        left = [n for n in dir(PHALPlugin)
+                if n.startswith(("on_eyes_", "on_system_", "_on_mouth_"))
+                or n in ("register_enclosure_namespace", "mouth_events_active",
+                         "on_reset", "on_no_internet", "on_display_reset",
+                         "on_text", "on_display", "on_weather_display",
+                         "on_talk", "on_think", "on_listen", "on_smile",
+                         "on_viseme", "on_viseme_list")]
+        self.assertEqual(left, [])
 
 
 class TestPHALPluginLifecycle(unittest.TestCase):
-    """Tests for the bare plugin lifecycle (run/shutdown)."""
+    """Tests for run and shutdown."""
 
     def test_run_does_not_raise(self) -> None:
         _make_plugin().run()
 
-    def test_shutdown_sets_running_false(self) -> None:
-        """shutdown sets _running to False without touching the bus."""
+    def test_shutdown_removes_the_core_handlers(self) -> None:
+        """shutdown removes each (topic, handler) pair and clears _running."""
         plugin = _make_plugin()
+        wired = plugin.bus.on.call_args_list
         plugin.shutdown()
         self.assertFalse(plugin._running)
-        self.assertEqual(plugin.bus.remove.call_args_list, [])
+        self.assertEqual(plugin.bus.remove.call_args_list, wired)
 
 
 class TestAdminPluginExtended(unittest.TestCase):
