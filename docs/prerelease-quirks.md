@@ -4,6 +4,25 @@ Behavior changes since the last stable release, newest first. This file is
 reset at each stable release; entries that remove or deprecate behavior
 become the deprecation ledger for the next semver cycle.
 
+## Next major release
+
+- `PHALPlugin` does not subscribe to the `enclosure.*` messages. These names are
+  removed: `register_enclosure_namespace()`, `mouth_events_active`,
+  `_activate_mouth_events()`, `_deactivate_mouth_events()`, the `_on_mouth_*`
+  methods, and the enclosure handlers `on_reset`, `on_no_internet`,
+  `on_system_*`, `on_eyes_*`, `on_talk`, `on_think`, `on_listen`, `on_smile`,
+  `on_viseme`, `on_viseme_list`, `on_display_reset`, `on_text`, `on_display` and
+  `on_weather_display`. A plugin that reacts to `enclosure.*` creates an
+  `EnclosureProtocolListener` (`ovos-ui-enclosure-protocol>=1.0.0a1`). See
+  [PHAL](api/phal.md#enclosure-messages).
+
+- The audio handlers (`on_record_begin`,
+  `on_record_end`, `on_audio_output_start`, `on_audio_output_end`, `on_awake`,
+  `on_sleep`, `on_speak`) and `register_core_events()` do not change.
+
+- A plugin method with one of the removed names is not called by the bus. A
+  plugin that wants `enclosure.reset` subscribes to it.
+
 ## 2.11.4a2
 
 - `PHALPlugin.shutdown()` now removes exactly the `(topic, handler)` pairs

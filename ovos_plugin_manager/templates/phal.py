@@ -26,9 +26,13 @@ class PHALValidator:
 class PHALPlugin(Thread):
     """
     This base class is intended to be used to interface with the hardware
-    that is running OpenVoiceOS.  It exposes all possible commands which
-    are expected be sent to a PHAL plugin.
+    that is running OpenVoiceOS.  It calls the ``on_*`` handlers below when
+    the assistant records, speaks, sleeps and wakes up.
     All of the handlers are optional and for convenience only
+
+    The ``enclosure.*`` messages are not handled here. A plugin that reacts to
+    them creates an ``EnclosureProtocolListener`` from
+    ``ovos-ui-enclosure-protocol`` with one callback per message.
     """
     validator = PHALValidator
 
@@ -37,17 +41,14 @@ class PHALPlugin(Thread):
         self.config_core = Configuration()
         name = name or camel_case_split(self.__class__.__name__).replace(" ", "-").lower()
         self.config = config or self.config_core.get("PHAL", {}).get(name, {})
-        self._mouth_events = False
         self._running = False
         self.bus = bus or get_mycroft_bus()
         self.log = LOG
         self.name = name
         self._registered_handlers = []
 
-        self.register_enclosure_namespace()
         self.register_core_events()
 
-        self._activate_mouth_events()
         self.start()
 
     def _on(self, topic, handler):
@@ -65,48 +66,6 @@ class PHALPlugin(Thread):
         self._on('recognizer_loop:audio_output_end', self.on_audio_output_end)
         self._on("mycroft.awoken", self.on_awake)
         self._on("speak", self.on_speak)
-
-    def register_enclosure_namespace(self):
-        self._on("enclosure.notify.no_internet", self.on_no_internet)
-        self._on("enclosure.reset", self.on_reset)
-
-        # enclosure commands for OpenVoiceOS's Hardware.
-        self._on("enclosure.system.reset", self.on_system_reset)
-        self._on("enclosure.system.mute", self.on_system_mute)
-        self._on("enclosure.system.unmute", self.on_system_unmute)
-        self._on("enclosure.system.blink", self.on_system_blink)
-
-        # enclosure commands for eyes
-        self._on('enclosure.eyes.on', self.on_eyes_on)
-        self._on('enclosure.eyes.off', self.on_eyes_off)
-        self._on('enclosure.eyes.blink', self.on_eyes_blink)
-        self._on('enclosure.eyes.narrow', self.on_eyes_narrow)
-        self._on('enclosure.eyes.look', self.on_eyes_look)
-        self._on('enclosure.eyes.color', self.on_eyes_color)
-        self._on('enclosure.eyes.level', self.on_eyes_brightness)
-        self._on('enclosure.eyes.volume', self.on_eyes_volume)
-        self._on('enclosure.eyes.spin', self.on_eyes_spin)
-        self._on('enclosure.eyes.timedspin', self.on_eyes_timed_spin)
-        self._on('enclosure.eyes.reset', self.on_eyes_reset)
-        self._on('enclosure.eyes.setpixel', self.on_eyes_set_pixel)
-        self._on('enclosure.eyes.fill', self.on_eyes_fill)
-
-        # enclosure commands for mouth
-        self._on("enclosure.mouth.events.activate", self._activate_mouth_events)
-        self._on("enclosure.mouth.events.deactivate", self._deactivate_mouth_events)
-        self._on("enclosure.mouth.talk", self._on_mouth_talk)
-        self._on("enclosure.mouth.think", self._on_mouth_think)
-        self._on("enclosure.mouth.listen", self._on_mouth_listen)
-        self._on("enclosure.mouth.smile", self._on_mouth_smile)
-        self._on("enclosure.mouth.viseme", self._on_mouth_viseme)
-        self._on("enclosure.mouth.viseme_list", self._on_mouth_viseme_list)
-
-        # mouth/matrix display
-        self._on("enclosure.mouth.reset", self.on_display_reset)
-        self._on("enclosure.mouth.text", self.on_text)
-        self._on("enclosure.mouth.display", self.on_display)
-        self._on("enclosure.weather.display", self.on_weather_display)
-
 
     @classproperty
     def runtime_requirements(cls):
@@ -142,7 +101,6 @@ class PHALPlugin(Thread):
             self.bus.remove(topic, handler)
         self._registered_handlers = []
 
-        self._deactivate_mouth_events()
         self._running = False
 
     def run(self):
@@ -180,296 +138,6 @@ class PHALPlugin(Thread):
         visemes '''
         pass
 
-    def on_reset(self, message=None):
-        """The enclosure should restore itself to a started state.
-        Typically this would be represented by the eyes being 'open'
-        and the mouth reset to its default (smile or blank).
-        """
-        pass
-
-    # System Events
-    def on_no_internet(self, message=None):
-        """
-
-        Args:
-            message:
-        """
-        pass
-
-    def on_system_reset(self, message=None):
-        """The enclosure hardware should reset any CPUs, etc."""
-        pass
-
-    def on_system_mute(self, message=None):
-        """Mute (turn off) the system speaker."""
-        pass
-
-    def on_system_unmute(self, message=None):
-        """Unmute (turn on) the system speaker."""
-        pass
-
-    def on_system_blink(self, message=None):
-        """The 'eyes' should blink the given number of times.
-        Args:
-            times (int): number of times to blink
-        """
-        pass
-
-    # Eyes events
-    def on_eyes_on(self, message=None):
-        """Illuminate or show the eyes."""
-        pass
-
-    def on_eyes_off(self, message=None):
-        """Turn off or hide the eyes."""
-        pass
-
-    def on_eyes_fill(self, message=None):
-        pass
-
-    def on_eyes_blink(self, message=None):
-        """Make the eyes blink
-        Args:
-            side (str): 'r', 'l', or 'b' for 'right', 'left' or 'both'
-        """
-        pass
-
-    def on_eyes_narrow(self, message=None):
-        """Make the eyes look narrow, like a squint"""
-        pass
-
-    def on_eyes_look(self, message=None):
-        """Make the eyes look to the given side
-        Args:
-            side (str): 'r' for right
-                        'l' for left
-                        'u' for up
-                        'd' for down
-                        'c' for crossed
-        """
-        pass
-
-    def on_eyes_color(self, message=None):
-        """Change the eye color to the given RGB color
-        Args:
-            r (int): 0-255, red value
-            g (int): 0-255, green value
-            b (int): 0-255, blue value
-        """
-        pass
-
-    def on_eyes_brightness(self, message=None):
-        """Set the brightness of the eyes in the display.
-        Args:
-            level (int): 1-30, bigger numbers being brighter
-        """
-        pass
-
-    def on_eyes_reset(self, message=None):
-        """Restore the eyes to their default (ready) state."""
-        pass
-
-    def on_eyes_timed_spin(self, message=None):
-        """Make the eyes 'roll' for the given time.
-        Args:
-            length (int): duration in milliseconds of roll, None = forever
-        """
-        pass
-
-    def on_eyes_volume(self, message=None):
-        """Indicate the volume using the eyes
-        Args:
-            volume (int): 0 to 11
-        """
-        pass
-
-    def on_eyes_spin(self, message=None):
-        """
-        Args:
-        """
-        pass
-
-    def on_eyes_set_pixel(self, message=None):
-        """
-        Args:
-        """
-        pass
-
-    # Mouth events
-    def _on_mouth_reset(self, message=None):
-        """Restore the mouth display to normal (blank)"""
-        if self.mouth_events_active:
-            self.on_display_reset(message)
-
-    def _on_mouth_talk(self, message=None):
-        """Show a generic 'talking' animation for non-synched speech"""
-        if self.mouth_events_active:
-            self.on_talk(message)
-
-    def _on_mouth_think(self, message=None):
-        """Show a 'thinking' image or animation"""
-        if self.mouth_events_active:
-            self.on_think(message)
-
-    def _on_mouth_listen(self, message=None):
-        """Show a 'thinking' image or animation"""
-        if self.mouth_events_active:
-            self.on_listen(message)
-
-    def _on_mouth_smile(self, message=None):
-        """Show a 'smile' image or animation"""
-        if self.mouth_events_active:
-            self.on_smile(message)
-
-    def _on_mouth_viseme(self, message=None):
-        """Display a viseme mouth shape for synched speech
-        Args:
-            code (int):  0 = shape for sounds like 'y' or 'aa'
-                         1 = shape for sounds like 'aw'
-                         2 = shape for sounds like 'uh' or 'r'
-                         3 = shape for sounds like 'th' or 'sh'
-                         4 = neutral shape for no sound
-                         5 = shape for sounds like 'f' or 'v'
-                         6 = shape for sounds like 'oy' or 'ao'
-        """
-        if self.mouth_events_active:
-            self.on_viseme(message)
-
-    def _on_mouth_viseme_list(self, message=None):
-        """mouth visemes as a list in a single message.
-
-            Args:
-                start (int):    Timestamp for start of speech
-                viseme_pairs:   Pairs of viseme id and cumulative end times
-                                (code, end time)
-
-                                codes:
-                                 0 = shape for sounds like 'y' or 'aa'
-                                 1 = shape for sounds like 'aw'
-                                 2 = shape for sounds like 'uh' or 'r'
-                                 3 = shape for sounds like 'th' or 'sh'
-                                 4 = neutral shape for no sound
-                                 5 = shape for sounds like 'f' or 'v'
-                                 6 = shape for sounds like 'oy' or 'ao'
-        """
-        if self.mouth_events_active:
-            self.on_viseme_list(message)
-
-    def _on_mouth_text(self, message=None):
-        """Display text (scrolling as needed)
-        Args:
-            text (str): text string to display
-        """
-        if self.mouth_events_active:
-            self.on_text(message)
-
-    def _on_mouth_display(self, message=None):
-        if self.mouth_events_active:
-            self.on_display(message)
-
-    # Display (faceplate) events
-    def on_display_reset(self, message=None):
-        """Restore the mouth display to normal (blank)"""
-        pass
-
-    def on_talk(self, message=None):
-        """Show a generic 'talking' animation for non-synched speech"""
-        pass
-
-    def on_think(self, message=None):
-        """Show a 'thinking' image or animation"""
-        pass
-
-    def on_listen(self, message=None):
-        """Show a 'thinking' image or animation"""
-        pass
-
-    def on_smile(self, message=None):
-        """Show a 'smile' image or animation"""
-        pass
-
-    def on_viseme(self, message=None):
-        """Display a viseme mouth shape for synched speech
-        Args:
-            code (int):  0 = shape for sounds like 'y' or 'aa'
-                         1 = shape for sounds like 'aw'
-                         2 = shape for sounds like 'uh' or 'r'
-                         3 = shape for sounds like 'th' or 'sh'
-                         4 = neutral shape for no sound
-                         5 = shape for sounds like 'f' or 'v'
-                         6 = shape for sounds like 'oy' or 'ao'
-        """
-        pass
-
-    def on_viseme_list(self, message=None):
-        """ Send mouth visemes as a list in a single message.
-
-            Args:
-                start (int):    Timestamp for start of speech
-                viseme_pairs:   Pairs of viseme id and cumulative end times
-                                (code, end time)
-
-                                codes:
-                                 0 = shape for sounds like 'y' or 'aa'
-                                 1 = shape for sounds like 'aw'
-                                 2 = shape for sounds like 'uh' or 'r'
-                                 3 = shape for sounds like 'th' or 'sh'
-                                 4 = neutral shape for no sound
-                                 5 = shape for sounds like 'f' or 'v'
-                                 6 = shape for sounds like 'oy' or 'ao'
-        """
-        pass
-
-    def on_text(self, message=None):
-        """Display text (scrolling as needed)
-        Args:
-            text (str): text string to display
-        """
-        pass
-
-    def on_display(self, message=None):
-        """Display images on faceplate. Currently supports images up to 16x8,
-           or half the face. You can use the 'x' parameter to cover the other
-           half of the faceplate.
-        Args:
-            img_code (str): text string that encodes a black and white image
-            x (int): x offset for image
-            y (int): y offset for image
-            refresh (bool): specify whether to clear the faceplate before
-                            displaying the new image or not.
-                            Useful if you'd like to display muliple images
-                            on the faceplate at once.
-        """
-        pass
-
-    def on_weather_display(self, message=None):
-        """Show a the temperature and a weather icon
-
-        Args:
-            img_code (char): one of the following icon codes
-                         0 = sunny
-                         1 = partly cloudy
-                         2 = cloudy
-                         3 = light rain
-                         4 = raining
-                         5 = stormy
-                         6 = snowing
-                         7 = wind/mist
-            temp (int): the temperature (either C or F, not indicated)
-        """
-        pass
-
-    @property
-    def mouth_events_active(self):
-        return self._mouth_events
-
-    def _activate_mouth_events(self, message=None):
-        """Enable movement of the mouth with speech"""
-        self._mouth_events = True
-
-    def _deactivate_mouth_events(self, message=None):
-        """Disable movement of the mouth with speech"""
-        self._mouth_events = False
 
 class AdminPlugin(PHALPlugin):
     """Running as Admin"""

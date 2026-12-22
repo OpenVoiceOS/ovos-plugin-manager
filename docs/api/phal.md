@@ -26,7 +26,7 @@ PHALPlugin(bus=None, name: str = "", config: Optional[dict] = None)
 
 On init the plugin automatically:
 1. Reads config from `Configuration()['PHAL'][name]` (or uses `config` if provided).
-2. Registers all core bus event handlers (audio, enclosure, eyes, mouth).
+2. Registers the audio event handlers listed below.
 3. Calls `start()` to begin the daemon thread.
 
 | Attribute | Type | Description |
@@ -63,59 +63,38 @@ All handlers receive a `Message` argument.
 | `on_sleep` | `recognizer_loop:sleep` |
 | `on_speak` | `speak` |
 
-#### System events
+### Enclosure messages
 
-| Handler | Bus message |
-|---|---|
-| `on_reset` | `enclosure.reset` |
-| `on_no_internet` | `enclosure.notify.no_internet` |
-| `on_system_reset` | `enclosure.system.reset` |
-| `on_system_mute` | `enclosure.system.mute` |
-| `on_system_unmute` | `enclosure.system.unmute` |
-| `on_system_blink` | `enclosure.system.blink` |
+`PHALPlugin` does not subscribe to the `enclosure.*` messages. A plugin that reacts to
+them creates an `EnclosureProtocolListener` from
+[`ovos-ui-enclosure-protocol`](https://github.com/OpenVoiceOS/ovos-ui-enclosure-protocol)
+and gives it one callback for each message:
 
-#### Eye events
+```python
+from ovos_plugin_manager.templates.phal import PHALPlugin
+from ovos_ui_enclosure_protocol import EnclosureProtocolListener
 
-| Handler | Bus message |
-|---|---|
-| `on_eyes_on` | `enclosure.eyes.on` |
-| `on_eyes_off` | `enclosure.eyes.off` |
-| `on_eyes_blink` | `enclosure.eyes.blink` |
-| `on_eyes_narrow` | `enclosure.eyes.narrow` |
-| `on_eyes_look` | `enclosure.eyes.look` |
-| `on_eyes_color` | `enclosure.eyes.color` |
-| `on_eyes_brightness` | `enclosure.eyes.level` |
-| `on_eyes_volume` | `enclosure.eyes.volume` |
-| `on_eyes_spin` | `enclosure.eyes.spin` |
-| `on_eyes_timed_spin` | `enclosure.eyes.timedspin` |
-| `on_eyes_reset` | `enclosure.eyes.reset` |
-| `on_eyes_set_pixel` | `enclosure.eyes.setpixel` |
-| `on_eyes_fill` | `enclosure.eyes.fill` |
 
-#### Mouth / display events
+class MyLeds(PHALPlugin):
+    def __init__(self, bus=None, config=None):
+        super().__init__(bus=bus, name="my-leds", config=config)
+        self.enclosure = EnclosureProtocolListener(
+            bus=self.bus, on_eyes_color=self.set_color, on_reset=self.turn_off)
 
-| Handler | Bus message |
-|---|---|
-| `on_display_reset` | `enclosure.mouth.reset` |
-| `on_talk` | `enclosure.mouth.talk` |
-| `on_think` | `enclosure.mouth.think` |
-| `on_listen` | `enclosure.mouth.listen` |
-| `on_smile` | `enclosure.mouth.smile` |
-| `on_viseme` | `enclosure.mouth.viseme` |
-| `on_viseme_list` | `enclosure.mouth.viseme_list` |
-| `on_text` | `enclosure.mouth.text` |
-| `on_display` | `enclosure.mouth.display` |
-| `on_weather_display` | `enclosure.weather.display` |
+    def shutdown(self):
+        self.enclosure.shutdown()
+        super().shutdown()
+```
+
+`PHALPlugin` already calls the audio handlers in the table above. Do not also pass
+`on_record_begin`, `on_speak` or another audio callback to the listener, because each
+event then reaches the plugin twice.
 
 ### Helper methods
 
 #### `emit(msg_type: str, msg_data: Optional[dict] = None)`
 
 Emit a bus message scoped to this plugin: `ovos.PHAL.<name>.<msg_type>`.
-
-#### `mouth_events_active: bool` (property)
-
-Whether mouth/viseme events are currently enabled.
 
 ---
 
