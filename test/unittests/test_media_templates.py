@@ -1508,6 +1508,45 @@ class TestPlayCount(unittest.TestCase):
         slow.join_helper()
 
 
+class TestPlayAfterAnEnd(unittest.TestCase):
+    """A host that calls play() with no load_track() (ovos-plugin-manager
+    #511): after a natural end, play() opens the next play."""
+
+    def _round(self, reload_between, end_event="end"):
+        player = _Player(False)
+        player.load_track("file://a")
+        player.play()
+        player.confirm_start()
+        if end_event == "error":
+            player.report(PlaybackEvent.ERROR, error="boom", uri="file://a")
+        else:
+            player.report_track_end(uri="file://a")
+        if reload_between:
+            player.load_track("file://a")
+        player.play()
+        player.stop()
+        player.seen.clear()
+        player.confirm_start()
+        if player._late_stop:
+            player.join_helper()
+        return player
+
+    def test_play_after_a_natural_end_gets_the_stop_before_start_rule(self):
+        player = self._round(reload_between=False)
+        self.assertEqual(player.seen, [])
+        self.assertEqual(len(player.stop_threads), 2)
+
+    def test_play_after_an_error_gets_the_stop_before_start_rule(self):
+        player = self._round(reload_between=False, end_event="error")
+        self.assertEqual(player.seen, [])
+        self.assertEqual(len(player.stop_threads), 2)
+
+    def test_the_control_with_a_load_track_between(self):
+        player = self._round(reload_between=True)
+        self.assertEqual(player.seen, [])
+        self.assertEqual(len(player.stop_threads), 2)
+
+
 class _RecordingBus:
     """Minimal FakeBus-shaped stand-in that records every emit() call, so
     tests can assert on exactly what a backend puts on its bus."""
