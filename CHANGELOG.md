@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.3.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.1a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.0a1...3.3.1a1)
+
+**Fixed bugs:**
+
+- A host that calls play\(\) with no load\_track\(\) gets no stop-before-start protection after its first play [\#511](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/511)
+
+**Merged pull requests:**
+
+- fix: load\_plugin ignores whitespace around the plugin name [\#521](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/521) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: play\(\) after a natural end opens a new play [\#520](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/520) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [3.3.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.0a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.5a1...3.3.0a1)
+
 ## [3.2.5a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.2.5a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.2.4a3...3.2.5a1)
@@ -307,17 +324,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.9.0a1...2.10.0a1)
 
-**Merged pull requests:**
-
-- feat: canonical transformer pipeline runner services [\#410](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/410) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.9.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.9.0a1) (2026-07-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.8.0a1...2.9.0a1)
-
-**Merged pull requests:**
-
-- feat: add suppress\_activation field to IntentHandlerMatch [\#408](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/408) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.8.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.8.0a1) (2026-06-25)
 
@@ -433,15 +442,15 @@
 
 ## [2.0.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.0.0a1) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...2.0.0a1)
-
-## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a2) (2025-07-22)
-
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...1.0.4a2)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...2.0.0a1)
 
 ## [1.0.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a3) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a3)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...1.0.4a3)
+
+## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a2) (2025-07-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a2)
 
 ## [1.0.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a1) (2025-06-18)
 
