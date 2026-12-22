@@ -4,7 +4,7 @@ from functools import wraps
 from typing import Optional, List, Iterable, Tuple, Dict, Union, Any
 
 from json_database import JsonStorageXDG
-from ovos_spec_tools import standardize_lang
+from ovos_spec_tools import closest_lang, standardize_lang
 from ovos_utils.log import LOG, log_deprecation, deprecated
 from ovos_utils.xdg_utils import xdg_cache_home
 
@@ -20,9 +20,18 @@ if not imported_internally(__name__):
                     f"{VERSION_MAJOR + 1}.0.0")
 
 
+def _is_supported(solver: AbstractSolver, lang: str) -> bool:
+    """True if the solver speaks 'lang' or a regional variant of it, eg. en-US for en"""
+    # closest_lang also accepts another language that its speakers understand, eg. de for lb
+    same_language = [supported for supported in [solver.default_lang, *solver.supported_langs]
+                     if supported.split("-")[0].lower() == lang.split("-")[0].lower()]
+    return closest_lang(lang, same_language, within_language=True) is not None
+
+
 def auto_translate(translate_keys: List[str], translate_str_args=True):
     """ Decorator to ensure all kwargs in 'translate_keys' are translated to self.default_lang.
     data returned by the decorated function will be translated back to original language
+    the decorated function gets the language of the text it receives: self.default_lang after a translation
      NOTE: not meant to be used outside solver plugins"""
 
     def func_decorator(func):
@@ -38,9 +47,7 @@ def auto_translate(translate_keys: List[str], translate_str_args=True):
             if lang:
                 lang = standardize_lang(lang)
             # check if translation can be skipped
-            if any([lang is None,
-                    lang == solver.default_lang,
-                    lang in solver.supported_langs]):
+            if lang is None or _is_supported(solver, lang):
                 LOG.debug(f"skipping translation, 'lang': {lang} is supported by {func}")
                 return func(*args, **kwargs)
 
@@ -64,6 +71,8 @@ def auto_translate(translate_keys: List[str], translate_str_args=True):
                                    source_lang=lang,
                                    target_lang=solver.default_lang)
 
+            # the text is in default_lang from here on, a nested decorator must not translate it again
+            kwargs["lang"] = solver.default_lang
             out = func(*args, **kwargs)
 
             # reverse translate
@@ -184,6 +193,9 @@ class QuestionSolver(AbstractSolver):
         """
         Stream utterances for the given query as they become available.
 
+        NOTE: with enable_tx the answer comes from self.spoken_answer,
+            which translates and caches it
+
         Args:
             query (str): The query text.
             lang (Optional[str]): Optional language code. Defaults to None.
@@ -192,7 +204,10 @@ class QuestionSolver(AbstractSolver):
         Returns:
             Iterable[str]: An iterable of utterances.
         """
-        ans = _call_with_sanitized_kwargs(self.get_spoken_answer, query, lang=lang, units=units)
+        if self.enable_tx:
+            ans = self.spoken_answer(query=query, lang=lang, units=units)
+        else:
+            ans = _call_with_sanitized_kwargs(self.get_spoken_answer, query, lang=lang, units=units)
         for utt in self.sentence_split(ans):
             yield utt
 

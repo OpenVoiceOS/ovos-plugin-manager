@@ -31,7 +31,7 @@ AbstractSolver(
 
 | Attribute | Description |
 |---|---|
-| `default_lang` | Internal language (BCP-47). Queries not in `supported_langs` are auto-translated. |
+| `default_lang` | Internal language (BCP-47). With `enable_tx`, queries not in `supported_langs` are auto-translated. A regional variant of a supported language (`en-US` for `en`) is not translated. |
 | `supported_langs` | Languages the plugin natively supports (from config). |
 | `enable_tx` | If `True`, inputs are translated to `default_lang` and outputs translated back. |
 | `enable_cache` | Cache results on disk via `JsonStorageXDG`. |
@@ -40,7 +40,8 @@ AbstractSolver(
 ### Auto-translation decorators
 
 `@auto_translate(translate_keys=[...])` and `@auto_detect_lang(text_keys=[...])` can be
-applied to solver methods to transparently handle translation.
+applied to solver methods to transparently handle translation. After a translation the
+decorated method gets `lang=default_lang`, the language of the text it receives.
 
 ---
 
@@ -191,7 +192,8 @@ def get_spoken_answer(self, query: str, lang: Optional[str] = None, units: Optio
 - `search(query, lang, units)` — return data dict (cached)
 - `visual_answer(query, lang, units)` — return image path/URL
 - `long_answer(query, lang, units)` — return `[{"title", "summary", "img"}, ...]`
-- `stream_utterances(query, lang, units)` — yield answer sentences
+- `stream_utterances(query, lang, units)` — yield answer sentences. With `enable_tx` the
+  answer comes from `spoken_answer`, so `enable_cache` applies to it too.
 
 ### `TldrSolver` (deprecated)
 

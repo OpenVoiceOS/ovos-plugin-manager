@@ -35,8 +35,6 @@ class EnglishCorpusSolver(CorpusSolver):
         return [("It is fast", 1.0)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="ovos-plugin-manager#527")
 def test_stream_translates_the_question_and_the_answer():
     solver = RecordingSolver()
     answer = list(solver.stream_utterances("wie schnell ist das Licht", lang="de-DE"))
@@ -74,8 +72,6 @@ def test_spoken_answer_translates_another_language_or_script(lang, internal_lang
 
 
 @pytest.mark.parametrize("method", ["spoken_answer", "stream_utterances"])
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="ovos-plugin-manager#529")
 def test_corpus_solver_translates_the_question_and_the_answer_once(method):
     solver = EnglishCorpusSolver()
     answer = "".join(getattr(solver, method)("wie schnell ist das Licht", lang="de-DE"))
