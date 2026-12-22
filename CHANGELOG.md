@@ -1,8 +1,20 @@
 # Changelog
 
+## [3.3.3a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.3a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.2a1...3.3.3a1)
+
+**Merged pull requests:**
+
+- fix: StreamingTTSCallbacks reads play\_args from the TTS config [\#522](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/522) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.3.2a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.2a1) (2026-12-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.0a1...3.3.2a1)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.1a1...3.3.2a1)
+
+## [3.3.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.1a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.0a1...3.3.1a1)
 
 **Fixed bugs:**
 
@@ -308,17 +320,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.10.1a1...2.10.2a1)
 
-**Merged pull requests:**
-
-- fix: stop internal wiring from firing deprecation notices [\#414](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/414) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.10.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.10.1a1) (2026-07-15)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.10.0a1...2.10.1a1)
-
-**Merged pull requests:**
-
-- fix: harden transformer services per review [\#412](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/412) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.10.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.10.0a1) (2026-07-15)
 
