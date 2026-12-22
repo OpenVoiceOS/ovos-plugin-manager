@@ -1,6 +1,6 @@
 import pytest
 
-from ovos_plugin_manager.templates.solvers import CorpusSolver, QuestionSolver
+from ovos_plugin_manager.templates.solvers import ChatMessageSolver, CorpusSolver, QuestionSolver
 
 
 class RecordingTranslator:
@@ -20,6 +20,34 @@ class RecordingSolver(QuestionSolver):
     def get_spoken_answer(self, query, lang=None, units=None):
         self.asked.append(query)
         return "It is fast"
+
+
+class ArgumentsSolver(RecordingSolver):
+    """Records all the arguments of each question."""
+
+    def __init__(self, answer="It is fast", **kwargs):
+        super().__init__(**kwargs)
+        self.answer = answer
+
+    def get_spoken_answer(self, query, lang=None, units=None):
+        self.asked.append((query, lang, units))
+        return self.answer
+
+
+class EnglishChatSolver(ChatMessageSolver):
+    def __init__(self):
+        super().__init__(internal_lang="en", enable_tx=True,
+                         translator=RecordingTranslator(), detector=object())
+        self.asked = []
+
+    def continue_chat(self, messages, lang=None, units=None):
+        self.asked.append((messages[-1]["content"], lang))
+        return "It is fast"
+
+
+class BrokenTranslator:
+    def translate(self, text, target=None, source=None):
+        raise ConnectionError("the translation server is down")
 
 
 class EnglishCorpusSolver(CorpusSolver):
@@ -65,6 +93,7 @@ def test_stream_does_not_translate_when_translation_is_off():
 @pytest.mark.parametrize("lang, internal_lang", [
     ("lb", "de"),  # a German match for Luxembourgish is another language
     ("zh-TW", "zh-CN"),  # another script
+    ("sr-Latn", "sr"),  # another script, and closest_lang finds a match without within_language
 ])
 def test_spoken_answer_translates_another_language_or_script(lang, internal_lang):
     solver = RecordingSolver(internal_lang)
@@ -90,3 +119,40 @@ def test_supported_langs_spelling_does_not_cause_a_translation(supported, lang):
 def test_a_supported_lang_that_yaml_loads_as_a_bool_is_ignored(lang, answer):
     solver = RecordingSolver("fr", supported_langs=["en", False])  # YAML: [en, no]
     assert solver.spoken_answer("how fast is light", lang=lang) == answer
+
+
+def test_stream_passes_the_units():
+    solver = ArgumentsSolver()
+    list(solver.stream_utterances("wie schnell ist das Licht", lang="de-DE", units="metric"))
+    assert solver.asked == [("[en] wie schnell ist das Licht", "en", "metric")]
+
+
+def test_stream_does_not_detect_the_language_when_translation_is_off():
+    solver = ArgumentsSolver(enable_tx=False)
+    solver.detect_language = lambda text: "de"
+    list(solver.stream_utterances("wie schnell ist das Licht"))
+    assert solver.asked == [("wie schnell ist das Licht", None, None)]
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-plugin-manager#531")
+def test_a_failed_translation_keeps_the_language_of_the_user():
+    solver = ArgumentsSolver()
+    solver.translator = BrokenTranslator()
+    assert solver.spoken_answer("wie schnell ist das Licht", lang="de-DE") == "It is fast"
+    assert solver.asked == [("wie schnell ist das Licht", "de-DE", None)]
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-plugin-manager#531")
+def test_the_language_passed_to_a_chat_solver_is_the_language_of_the_messages():
+    solver = EnglishChatSolver()
+    question = "wie schnell ist das Licht"
+    list(solver.stream_chat_utterances([{"role": "user", "content": question}], lang="de-DE"))
+    assert solver.asked in ([(question, "de-DE")], [(f"[en] {question}", "en")])
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-plugin-manager#533")
+@pytest.mark.parametrize("answer", ["", " "])
+def test_an_empty_answer_is_not_translated(answer):
+    solver = ArgumentsSolver(answer)
+    assert solver.spoken_answer("wie schnell ist das Licht", lang="de-DE") == answer
+    assert "".join(solver.stream_utterances("wie schnell ist das Licht", lang="de-DE")).strip() == ""
