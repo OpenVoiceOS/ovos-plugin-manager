@@ -1,8 +1,8 @@
 # Changelog
 
-## [3.3.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.1a1) (2026-12-22)
+## [3.3.2a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.2a1) (2026-12-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.0a1...3.3.1a1)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.0a1...3.3.2a1)
 
 **Fixed bugs:**
 
