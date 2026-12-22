@@ -4,7 +4,7 @@ from functools import wraps
 from typing import Optional, List, Iterable, Tuple, Dict, Union, Any
 
 from json_database import JsonStorageXDG
-from ovos_spec_tools import standardize_lang
+from ovos_spec_tools import closest_lang, standardize_lang
 from ovos_utils.log import LOG, log_deprecation, deprecated
 from ovos_utils.xdg_utils import xdg_cache_home
 
@@ -20,9 +20,21 @@ if not imported_internally(__name__):
                     f"{VERSION_MAJOR + 1}.0.0")
 
 
+def _is_supported(solver: AbstractSolver, lang: str) -> bool:
+    """True if the solver speaks 'lang' or a regional variant of it, eg. en-US for en"""
+    # closest_lang also accepts another language that its speakers understand, eg. de for lb
+    # supported_langs is raw config: YAML loads an unquoted no (Norwegian) as False
+    supported_langs = [standardize_lang(supported) for supported in solver.supported_langs
+                       if isinstance(supported, str)]
+    same_language = [supported for supported in [solver.default_lang, *supported_langs]
+                     if supported.split("-")[0] == lang.split("-")[0]]
+    return closest_lang(lang, same_language, within_language=True) is not None
+
+
 def auto_translate(translate_keys: List[str], translate_str_args=True):
     """ Decorator to ensure all kwargs in 'translate_keys' are translated to self.default_lang.
     data returned by the decorated function will be translated back to original language
+    the decorated function gets lang=self.default_lang if any text was translated, else the language of the user
      NOTE: not meant to be used outside solver plugins"""
 
     def func_decorator(func):
@@ -38,11 +50,11 @@ def auto_translate(translate_keys: List[str], translate_str_args=True):
             if lang:
                 lang = standardize_lang(lang)
             # check if translation can be skipped
-            if any([lang is None,
-                    lang == solver.default_lang,
-                    lang in solver.supported_langs]):
+            if lang is None or _is_supported(solver, lang):
                 LOG.debug(f"skipping translation, 'lang': {lang} is supported by {func}")
                 return func(*args, **kwargs)
+
+            translated = []  # stays empty if the translator fails or finds no text to translate
 
             # translate string arguments
             if translate_str_args:
@@ -53,7 +65,8 @@ def auto_translate(translate_keys: List[str], translate_str_args=True):
                             f"translating string argument with index: '{idx}' from {lang} to {solver.default_lang} for func: {func}")
                         args[idx] = _do_tx(solver, arg,
                                            source_lang=lang,
-                                           target_lang=solver.default_lang)
+                                           target_lang=solver.default_lang,
+                                           translated=translated)
 
             # translate input keys
             for k in translate_keys:
@@ -62,8 +75,11 @@ def auto_translate(translate_keys: List[str], translate_str_args=True):
                     continue
                 kwargs[k] = _do_tx(solver, v,
                                    source_lang=lang,
-                                   target_lang=solver.default_lang)
+                                   target_lang=solver.default_lang,
+                                   translated=translated)
 
+            # a nested decorator must not translate the text again
+            kwargs["lang"] = solver.default_lang if translated else lang
             out = func(*args, **kwargs)
 
             # reverse translate
@@ -184,6 +200,9 @@ class QuestionSolver(AbstractSolver):
         """
         Stream utterances for the given query as they become available.
 
+        NOTE: with enable_tx the answer comes from self.spoken_answer,
+            which translates and caches it
+
         Args:
             query (str): The query text.
             lang (Optional[str]): Optional language code. Defaults to None.
@@ -192,7 +211,10 @@ class QuestionSolver(AbstractSolver):
         Returns:
             Iterable[str]: An iterable of utterances.
         """
-        ans = _call_with_sanitized_kwargs(self.get_spoken_answer, query, lang=lang, units=units)
+        if self.enable_tx:
+            ans = self.spoken_answer(query=query, lang=lang, units=units)
+        else:
+            ans = _call_with_sanitized_kwargs(self.get_spoken_answer, query, lang=lang, units=units)
         for utt in self.sentence_split(ans):
             yield utt
 
@@ -255,7 +277,7 @@ class QuestionSolver(AbstractSolver):
         """
         Perform a search with automatic translation and caching.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -292,7 +314,7 @@ class QuestionSolver(AbstractSolver):
         """
         Retrieve the image associated with the query with automatic translation and caching.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -315,7 +337,7 @@ class QuestionSolver(AbstractSolver):
         """
         Retrieve the spoken answer for the query with automatic translation and caching.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -349,7 +371,7 @@ class QuestionSolver(AbstractSolver):
         """
         Retrieve a detailed list of steps to expand the answer.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -548,7 +570,7 @@ class TldrSolver(AbstractSolver):
         """
         Summarize the provided document with automatic translation and caching if needed.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "document"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -594,7 +616,7 @@ class EvidenceSolver(AbstractSolver):
         """
         Extract the best passage from evidence that answers the question with automatic translation and caching if needed.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "evidence" and "question" are automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -643,7 +665,7 @@ class MultipleChoiceSolver(AbstractSolver):
         """
         Select the best answer from the provided options based on the query with automatic translation and caching if needed.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query" and "options"  are automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -687,7 +709,7 @@ class EntailmentSolver(AbstractSolver):
         """
         Determine if the premise entails the hypothesis with automatic translation and caching if needed.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "premise" and "hypothesis" are automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -701,7 +723,8 @@ class EntailmentSolver(AbstractSolver):
         return self.check_entailment(premise, hypothesis, lang=lang)
 
 
-def _do_tx(solver, data: Any, source_lang: str, target_lang: str) -> Any:
+def _do_tx(solver, data: Any, source_lang: str, target_lang: str,
+           translated: Optional[List[str]] = None) -> Any:
     """
     Translate the given data from source language to target language using the provided solver.
 
@@ -710,31 +733,41 @@ def _do_tx(solver, data: Any, source_lang: str, target_lang: str) -> Any:
         data (Any): The data to translate. Can be a string, list, dictionary, or tuple.
         source_lang (str): The source language code.
         target_lang (str): The target language code.
+        translated (Optional[List[str]]): Collects the strings that the solver translated.
 
     Returns:
         Any: The translated data in the same structure as the input data.
     """
     if isinstance(data, str):
+        if not data.strip():
+            return data  # a translator can return text for an empty string
         try:
-            return solver.translate(data,
-                                    source_lang=source_lang, target_lang=target_lang)
+            out = solver.translate(data,
+                                   source_lang=source_lang, target_lang=target_lang)
         except Exception as e:
             LOG.error(f"Failed to translate '{data}' - ({e})")
             return data
+        if translated is not None:
+            translated.append(data)
+        return out
 
     elif isinstance(data, list):
         for idx, e in enumerate(data):
-            data[idx] = _do_tx(solver, e, source_lang=source_lang, target_lang=target_lang)
+            data[idx] = _do_tx(solver, e, source_lang=source_lang, target_lang=target_lang,
+                               translated=translated)
     elif isinstance(data, dict):
         for k, v in data.items():
-            data[k] = _do_tx(solver, v, source_lang=source_lang, target_lang=target_lang)
+            data[k] = _do_tx(solver, v, source_lang=source_lang, target_lang=target_lang,
+                             translated=translated)
     elif isinstance(data, tuple) and len(data) == 2:
         if isinstance(data[0], str):
-            a = _do_tx(solver, data[0], source_lang=source_lang, target_lang=target_lang)
+            a = _do_tx(solver, data[0], source_lang=source_lang, target_lang=target_lang,
+                       translated=translated)
         else:
             a = data[0]
         if isinstance(data[1], str):
-            b = _do_tx(solver, data[1], source_lang=source_lang, target_lang=target_lang)
+            b = _do_tx(solver, data[1], source_lang=source_lang, target_lang=target_lang,
+                       translated=translated)
         else:
             b = data[1]
         return (a, b)
