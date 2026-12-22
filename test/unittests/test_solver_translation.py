@@ -11,8 +11,9 @@ class RecordingTranslator:
 class RecordingSolver(QuestionSolver):
     """Answers in its own language only, as the Wolfram Alpha solver does."""
 
-    def __init__(self, internal_lang="en", enable_tx=True):
-        super().__init__(internal_lang=internal_lang, enable_tx=enable_tx,
+    def __init__(self, internal_lang="en", enable_tx=True, supported_langs=()):
+        super().__init__(config={"supported_langs": list(supported_langs)},
+                         internal_lang=internal_lang, enable_tx=enable_tx,
                          translator=RecordingTranslator(), detector=object())
         self.asked = []
 
@@ -77,3 +78,17 @@ def test_corpus_solver_translates_the_question_and_the_answer_once(method):
     answer = "".join(getattr(solver, method)("wie schnell ist das Licht", lang="de-DE"))
     assert solver.asked == [("[en] wie schnell ist das Licht", "en")]
     assert answer == "[de-DE] It is fast"
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-plugin-manager#532")
+@pytest.mark.parametrize("supported, lang", [("en_US", "en-US"), ("deu", "de"), ("iw", "he")])
+def test_supported_langs_spelling_does_not_cause_a_translation(supported, lang):
+    solver = RecordingSolver("fr", supported_langs=[supported])
+    assert solver.spoken_answer("how fast is light", lang=lang) == "It is fast"
+
+
+@pytest.mark.xfail(strict=True, raises=AttributeError, reason="ovos-plugin-manager#531 review")
+@pytest.mark.parametrize("lang, answer", [("en-US", "It is fast"), ("de-DE", "[de-DE] It is fast")])
+def test_a_supported_lang_that_yaml_loads_as_a_bool_is_ignored(lang, answer):
+    solver = RecordingSolver("fr", supported_langs=["en", False])  # YAML: [en, no]
+    assert solver.spoken_answer("how fast is light", lang=lang) == answer
