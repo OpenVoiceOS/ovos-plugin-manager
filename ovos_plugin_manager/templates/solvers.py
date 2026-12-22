@@ -23,8 +23,11 @@ if not imported_internally(__name__):
 def _is_supported(solver: AbstractSolver, lang: str) -> bool:
     """True if the solver speaks 'lang' or a regional variant of it, eg. en-US for en"""
     # closest_lang also accepts another language that its speakers understand, eg. de for lb
-    same_language = [supported for supported in [solver.default_lang, *solver.supported_langs]
-                     if supported.split("-")[0].lower() == lang.split("-")[0].lower()]
+    # supported_langs is raw config: YAML loads an unquoted no (Norwegian) as False
+    supported_langs = [standardize_lang(supported) for supported in solver.supported_langs
+                       if isinstance(supported, str)]
+    same_language = [supported for supported in [solver.default_lang, *supported_langs]
+                     if supported.split("-")[0] == lang.split("-")[0]]
     return closest_lang(lang, same_language, within_language=True) is not None
 
 
@@ -270,7 +273,7 @@ class QuestionSolver(AbstractSolver):
         """
         Perform a search with automatic translation and caching.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -307,7 +310,7 @@ class QuestionSolver(AbstractSolver):
         """
         Retrieve the image associated with the query with automatic translation and caching.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -330,7 +333,7 @@ class QuestionSolver(AbstractSolver):
         """
         Retrieve the spoken answer for the query with automatic translation and caching.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -364,7 +367,7 @@ class QuestionSolver(AbstractSolver):
         """
         Retrieve a detailed list of steps to expand the answer.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -563,7 +566,7 @@ class TldrSolver(AbstractSolver):
         """
         Summarize the provided document with automatic translation and caching if needed.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "document"  automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -609,7 +612,7 @@ class EvidenceSolver(AbstractSolver):
         """
         Extract the best passage from evidence that answers the question with automatic translation and caching if needed.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "evidence" and "question" are automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -658,7 +661,7 @@ class MultipleChoiceSolver(AbstractSolver):
         """
         Select the best answer from the provided options based on the query with automatic translation and caching if needed.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "query" and "options"  are automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
@@ -702,7 +705,7 @@ class EntailmentSolver(AbstractSolver):
         """
         Determine if the premise entails the hypothesis with automatic translation and caching if needed.
 
-        NOTE: "lang" assured to be in self.supported_langs,
+        NOTE: "lang" assured to be in self.supported_langs or a regional variant of one,
             otherwise "premise" and "hypothesis" are automatically translated to self.default_lang.
             If translations happens, the returned value of this method will also
             be automatically translated back
