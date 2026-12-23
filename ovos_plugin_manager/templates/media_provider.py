@@ -4,7 +4,7 @@ A ``MediaProvider`` is a media *catalog/search* plugin — the in-process
 replacement for the old OCP search skills (``OVOSCommonPlaybackSkill`` +
 ``@ocp_search``). The OCP pipeline loads providers and asks each one to search.
 
-The whole contract is **one method**::
+The one method that a provider must implement is ``search``::
 
     search(signals, lang="en-us", *, supported_playback_types=None,
            blocked_genres=None, region=None, session_id=None) -> list[Release]
@@ -13,8 +13,12 @@ The whole contract is **one method**::
 describe the request environment the pipeline knows about — a provider reads
 whichever it cares about and ignores the rest. A provider that cannot serve the
 query (wrong media, the device can't render it, a blocked genre, no network/API
-key, …) just returns an empty list. There is nothing else to implement:
-availability and routing are the provider's own concern.
+key, …) just returns an empty list. Availability and routing are the provider's
+own concern.
+
+A provider with a fixed catalogue can also implement ``known_names(lang)``. The
+pipeline then knows that "pon cadena ser" asks for a station, where "pon" is also
+the verb for "put the table".
 
 Stream extraction is unchanged: a ``Release.uri`` may be a ``"{sei}//{uri}"``
 deferred stream resolved at playback by the existing ``opm.ocp.extractor`` plugins.
@@ -50,7 +54,7 @@ class MediaProvider(metaclass=ABCMeta):
                session_id: Optional[str] = None) -> List["Release"]:
         """Return candidate playables for ``signals``.
 
-        The single method a provider must implement.
+        The only method a provider must implement.
 
         Args:
             signals: the query (:class:`mediavocab.Signals`).
@@ -66,6 +70,22 @@ class MediaProvider(metaclass=ABCMeta):
         by its own ``match_confidence``), or ``[]`` when this provider cannot
         serve the query.
         """
+
+    def known_names(self, lang: str) -> List[str]:
+        """Optional: the names in a fixed catalogue, such as stations or news feeds.
+
+        The names are evidence that a request asks for media, so give full names
+        only: "Radio Sol", never "Sol". Return ``[]`` for a catalogue that is only
+        known through :meth:`search`.
+
+        The pipeline calls this outside a request, on a thread of its own, and keeps
+        the answer. The method may read a file or the network, and it may be called
+        again later to get a new list.
+
+        Args:
+            lang: BCP-47 language tag of the requests.
+        """
+        return []
 
     def shutdown(self) -> None:
         """Optional: release any resources the provider holds."""
