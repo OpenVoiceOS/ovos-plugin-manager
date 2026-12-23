@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.3.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.4a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.3a2...3.3.4a1)
+
+**Merged pull requests:**
+
+- fix: a failed stream extraction no longer logs the URL [\#542](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/542) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: a factory fallback chain follows the chain, not the config keys [\#463](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/463) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.3.3a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.3a2) (2026-12-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.3a1...3.3.3a2)
@@ -312,17 +321,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.11.0a1...2.11.1a1)
 
-**Merged pull requests:**
-
-- fix: add config kwarg to ToolBox.\_\_init\_\_ [\#418](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/418) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.11.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.11.0a1) (2026-07-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.10.2a1...2.11.0a1)
-
-**Merged pull requests:**
-
-- feat: OVOS-TRANSFORM-1 conformance in shared transformer service bases [\#417](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/417) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [2.10.2a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.10.2a1) (2026-07-17)
 
