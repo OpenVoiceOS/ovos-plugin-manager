@@ -19,14 +19,14 @@ class PlaybackEvent(enum.Enum):
     into a state transition (and any wire message) is the daemon's job,
     not the plugin's.
 
-    ``PAUSED`` and ``RESUMED`` are **observation-only** and optional. A
-    plugin reports them when it observes a transition that was not
-    initiated through its own verb - a human pausing from the device's own
-    app, or another application taking the player. On a backend where
-    pause is only ever a daemon-initiated verb, they are never reported at
-    all, and that is correct. A daemon therefore MUST NOT treat the
+    ``PAUSED`` and ``RESUMED`` are **observation-only** and optional. Only
+    an external observer (status listener, poller, engine callback) reports
+    them. It reports each transition that it sees, also one that a verb of
+    this plugin caused. On a backend with no observer they are never
+    reported, and that is correct. A daemon therefore MUST NOT treat the
     arrival of ``PAUSED`` as the signal that a pause happened, and MUST NOT
-    wait for one after calling ``pause()``.
+    wait for one after calling ``pause()``. A report for a state that the
+    daemon already holds is normal.
     """
     TRACK_START = "track_start"
     PAUSED = "paused"
