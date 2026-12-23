@@ -125,7 +125,8 @@ Tokenize the sentence into chunks suitable for synthesis. Defaults to
 #### `synth(sentence: str, ctxt: TTSContext = None, **kwargs) -> Tuple[AudioFile, Optional[str]]`
 
 Synthesize one chunk. Checks the disk cache first; falls back to `get_tts`. Result is
-cached if `enable_cache` is `True`.
+cached if `enable_cache` is `True`. Raises `RuntimeError` when `get_tts` leaves no file or
+an empty file, and caches nothing.
 
 #### `execute(sentence, ident=None, listen=False, **kwargs)`
 

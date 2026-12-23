@@ -440,5 +440,71 @@ class TestPersistThreshOnCacheHits(unittest.TestCase):
             self.assertEqual(phonemes, [["a", 0.1]])
 
 
+class TestFailedSynthesisIsNotCached(unittest.TestCase):
+    """An engine that writes no audio is a failure, and the next request calls it again."""
+
+    def setUp(self) -> None:
+        from ovos_plugin_manager.templates.tts import TTSContext
+        self.tmp = Path(tempfile.mkdtemp())
+        for target, folder in (("get_tmp_cache_dir", "tmp"),
+                               ("get_xdg_cache_save_path", "persistent")):
+            patcher = patch(f"ovos_plugin_manager.utils.tts_cache.{target}",
+                            lambda *_, d=str(self.tmp / folder): d)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.restart = TTSContext._caches.clear
+        self.restart()
+        self.addCleanup(self.restart)
+
+    def _tts(self, *results, **config):
+        """An engine that writes one of `results` in each call; None writes no file."""
+        from ovos_plugin_manager.templates.tts import TTS
+        results = list(results)
+
+        class ScriptedTTS(TTS):
+            def get_tts(self, sentence, wav_file, **kwargs):
+                audio = results.pop(0)
+                if audio is not None:
+                    Path(wav_file).write_bytes(audio)
+                return wav_file, None
+
+        return ScriptedTTS(config=config, audio_ext="wav")
+
+    def test_no_audio_raises_and_the_next_call_synthesizes(self) -> None:
+        for failure in (b"", None):
+            for enable_cache in (True, False):
+                with self.subTest(failure=failure, enable_cache=enable_cache):
+                    tts = self._tts(failure, b"audio", enable_cache=enable_cache)
+                    sentence = f"{failure} {enable_cache}"
+                    with self.assertRaises(RuntimeError):
+                        tts.synth(sentence)
+                    audio, _ = tts.synth(sentence)
+                    self.assertEqual(audio.path.read_bytes(), b"audio")
+
+    def test_no_audio_is_not_queued_for_playback(self) -> None:
+        from ovos_plugin_manager.templates.tts import TTS
+        tts = self._tts(b"")
+        with patch.object(TTS, "queue", Queue()):
+            with self.assertRaises(RuntimeError):
+                tts.execute("hello", ident="s")
+            self.assertTrue(TTS.queue.empty())
+
+    def test_empty_persistent_file_is_synthesized_after_a_restart(self) -> None:
+        with self.assertRaises(RuntimeError):
+            self._tts(b"", persist_cache=True).synth("hello")
+        self.assertEqual([p.stat().st_size for p in self.tmp.rglob("*.wav")], [0])
+        self.restart()
+        audio, _ = self._tts(b"audio", persist_cache=True).synth("hello")
+        self.assertEqual(audio.path.read_bytes(), b"audio")
+
+    def test_cache_hit_reads_the_cache_of_the_engine_format(self) -> None:
+        from ovos_plugin_manager.templates.tts import TTSContext
+        tts = self._tts(b"audio")
+        tts.synth("hello")
+        with patch.object(TTSContext, "get_from_cache", return_value=(None, None)) as read:
+            tts.synth("hello")
+        read.assert_called_once_with("hello", "wav", tts.config)
+
+
 if __name__ == "__main__":
     unittest.main()

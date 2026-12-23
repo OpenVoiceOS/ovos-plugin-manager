@@ -423,6 +423,9 @@ class TTS:
         """Return ``(audio_file, phonemes)`` for `sentence`, from the cache or from `get_tts`.
 
         `kwargs` are read only when `ctxt` is not given.
+
+        Raises:
+            RuntimeError: the engine wrote no audio file, or an empty one.
         """
         self.add_metric({"metric_type": "tts.synth.start"})
         sentence_hash = hash_sentence(sentence)
@@ -432,7 +435,7 @@ class TTS:
 
         if self.enable_cache and sentence_hash in cache:
             cache.count_use(sentence_hash)
-            audio, phonemes = ctxt.get_from_cache(sentence, cache)
+            audio, phonemes = ctxt.get_from_cache(sentence, self.audio_ext, self.config)
             self.add_metric({"metric_type": "tts.synth.finished", "cache": True})
             return audio, phonemes
 
@@ -440,8 +443,11 @@ class TTS:
         base_dir = os.path.dirname(str(audio))
         if base_dir:  # handle empty string
             os.makedirs(base_dir, exist_ok=True)
-        audio.path, phonemes = self.get_tts(sentence, str(audio),
-                                            **ctxt.synth_kwargs)
+        wav_file, phonemes = self.get_tts(sentence, str(audio),
+                                          **ctxt.synth_kwargs)
+        audio.path = Path(wav_file)
+        if not audio.exists():
+            raise RuntimeError(f"the TTS engine wrote no audio: {wav_file}")
         self.add_metric({"metric_type": "tts.synth.finished"})
 
         if self.enable_cache:
