@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.3.3a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.3a2) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.3a1...3.3.3a2)
+
+**Merged pull requests:**
+
+- docs: an observer reports PAUSED and RESUMED, also for its own verbs [\#541](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/541) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.3.3a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.3a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.2a1...3.3.3a1)
