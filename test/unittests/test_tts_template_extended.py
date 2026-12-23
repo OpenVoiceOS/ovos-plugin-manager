@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Optional, Set, Tuple
 from unittest.mock import MagicMock, patch
 
+from ovos_bus_client.message import Message
+from ovos_bus_client.session import Session
 from ovos_plugin_manager.templates.tts import TTS, TTSContext, TTSValidator
 from ovos_plugin_manager.utils.tts_cache import hash_sentence
 
@@ -273,6 +275,32 @@ class TestTTSBase(unittest.TestCase):
 # ---------------------------------------------------------------------------
 # Tests for TTSValidator
 # ---------------------------------------------------------------------------
+
+class TestTTSContextLang(unittest.TestCase):
+    """The TTS context language comes from the speak message."""
+
+    def setUp(self) -> None:
+        self.tts = _DummyTTS(config={"lang": "en-US"})
+        self.session = Session("s1", lang="nl-NL")
+
+    def _ctxt_lang(self, data=None, context=None, **kwargs) -> str:
+        context = {"session": self.session.serialize(), **(context or {})}
+        message = Message("speak", {"utterance": "ola", **(data or {})}, context)
+        return self.tts._get_ctxt({"message": message, **kwargs}).lang
+
+    def test_message_data_lang_beats_session_lang(self) -> None:
+        self.assertEqual(self._ctxt_lang(data={"lang": "pt-PT"}), "pt-PT")
+
+    def test_message_context_lang_beats_session_lang(self) -> None:
+        self.assertEqual(self._ctxt_lang(context={"lang": "pt-PT"}), "pt-PT")
+
+    def test_session_lang_when_message_has_no_lang(self) -> None:
+        self.assertEqual(self._ctxt_lang(), "nl-NL")
+
+    def test_explicit_lang_kwarg_wins(self) -> None:
+        self.assertEqual(self._ctxt_lang(data={"lang": "pt-PT"}, lang="en-US"),
+                         "en-US")
+
 
 class TestTTSValidator(unittest.TestCase):
     """Tests for TTSValidator."""
