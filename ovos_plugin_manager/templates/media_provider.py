@@ -17,8 +17,8 @@ key, …) just returns an empty list. Availability and routing are the provider'
 own concern.
 
 A provider with a fixed catalogue can also implement ``known_names(lang)``. The
-pipeline then knows that "pon cadena ser" asks for a station, where "pon" is also
-the verb for "put the table".
+names can tell a caller that "pon cadena ser" asks for a station, where "pon" is
+also the verb of "pon la mesa" ("set the table").
 
 Stream extraction is unchanged: a ``Release.uri`` may be a ``"{sei}//{uri}"``
 deferred stream resolved at playback by the existing ``opm.ocp.extractor`` plugins.
@@ -41,7 +41,9 @@ class MediaProvider(metaclass=ABCMeta):
     """
 
     name: ClassVar[str] = ""
-    """Stable provider name — the registry key and ``skill_id`` downstream."""
+    """The name of the provider. Give it the same value as the entry point name:
+    ``load_media_providers`` uses the entry point name as the key, and writes it here
+    only when this is empty."""
 
     def __init__(self, config: Optional[dict] = None):
         self.config = config or {}
@@ -75,15 +77,18 @@ class MediaProvider(metaclass=ABCMeta):
         """Optional: the names in a fixed catalogue, such as stations or news feeds.
 
         The names are evidence that a request asks for media, so give full names
-        only: "Radio Sol", never "Sol". Return ``[]`` for a catalogue that is only
-        known through :meth:`search`.
+        only: "Radio Sol", never "Sol". The list can hold the same name more than one
+        time, and it has no maximum length.
 
-        The pipeline calls this outside a request, on a thread of its own, and keeps
-        the answer. The method may read a file or the network, and it may be called
-        again later to get a new list.
+        This can be slow, because it may read a file or the network, and it may raise.
+        A caller must call it outside a request and catch the error.
 
         Args:
-            lang: BCP-47 language tag of the requests.
+            lang: BCP-47 language tag of the requests that can hold the names. A
+                catalogue in one language can give the same names for all of them.
+
+        Returns the names, or ``[]`` when the provider has none for ``lang`` or only
+        knows its catalogue through :meth:`search`.
         """
         return []
 

@@ -16,8 +16,10 @@ for skills to answer, the pipeline loads providers in-process and calls `search(
 from ovos_plugin_manager.templates.media_provider import MediaProvider
 ```
 
-The class attribute `name` is the stable name of the provider. It is the registry key,
-and the `skill_id` of its results.
+`name` is a class attribute. Give it the same value as the entry point name.
+`load_media_providers` uses the entry point name as the key of a provider, and the OCP
+pipeline uses that key as the `skill_id` of the results. When `name` is empty, the loader
+writes the entry point name there.
 
 ### Must implement
 
@@ -35,24 +37,48 @@ and the `skill_id` of its results.
 ### Known names
 
 In some languages the verb for "play" also means "put": "pon cadena ser" asks for a
-station, and "pon la mesa" does not ask for media. A name from `known_names` tells the
-pipeline which request is for media.
+station, and "pon la mesa" does not ask for media. The names from `known_names` can tell a
+caller which request is for media.
+
+For the provider:
 
 - Give full names only. "Radio Sol" is a name; "Sol" also means "sun".
-- Return `[]` when the catalogue is only known through a search, as for a streaming service.
-- The pipeline calls the method outside a request, on a thread of its own, and keeps the
-  answer. The method may read a file or the network.
+- Return `[]` for a language without names, and for a catalogue that is only known through
+  a search, as for a streaming service. A catalogue in one language can give the same names
+  for all languages, because a French request can name a Spanish station.
+- The list has no maximum length, and it can hold the same name more than one time.
+
+For the caller:
+
+- The method can be slow, because it may read a file or the network. Call it outside a
+  request.
+- The method may raise. Catch the error, so that the other providers still give their names.
+- Remove the duplicates.
+
+The method gives no media type. A caller that needs one can use the provider that gave the name.
 
 ```python
 class StationProvider(MediaProvider):
     name = "stations"
 
     def search(self, signals, lang="en-us", **context):
-        return [s for s in self.stations if signals.title.lower() in s.work.title.lower()]
+        title = (signals.title or "").lower()
+        return [s for s in self.stations if title in s.work.title.lower()]
 
     def known_names(self, lang):
         return [s.work.title for s in self.stations]
 ```
+
+### Served media types
+
+The base class has no attribute for the media types that a provider serves. The OCP pipeline
+reads an optional class attribute, `SERVED_MEDIA`, a set of `mediavocab.MediaType`. It also
+accepts the names `media_types` and `supported_media_types`.
+
+- With the attribute, the pipeline asks the provider only for those types, and for a request
+  without a type.
+- Without the attribute, the pipeline asks the provider for every type. For a request with a
+  type, a result of this provider then gets 50 of 100 at most.
 
 ---
 
