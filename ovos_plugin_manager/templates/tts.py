@@ -25,7 +25,6 @@ from ovos_utils.log import LOG
 from ovos_utils.metrics import Stopwatch
 from ovos_utils.process_utils import RuntimeRequirements
 
-from ovos_config import Configuration
 from ovos_config.locations import get_xdg_cache_save_path
 
 EMPTY_PLAYBACK_QUEUE_TUPLE = (None, None, None, None, None)
@@ -378,7 +377,7 @@ class TTS:
 
         LOG.debug(f"TTS kwargs: {kwargs}")
         return TTSContext(plugin_id=self.plugin_id,
-                          lang=kwargs.get("lang") or Configuration().get("lang", "en-US"),
+                          lang=kwargs.get("lang") or self.lang,
                           voice=kwargs.get("voice", "default"),
                           synth_kwargs=kwargs)
 
