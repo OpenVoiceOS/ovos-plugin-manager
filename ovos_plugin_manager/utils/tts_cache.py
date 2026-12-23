@@ -118,7 +118,8 @@ class AudioFile:
         return self.audio_data
 
     def exists(self):
-        return self.path.exists()
+        """True when the file has content: an engine that fails can leave an empty file."""
+        return self.path.is_file() and self.path.stat().st_size > 0
 
     def __str__(self):
         return str(self.path)

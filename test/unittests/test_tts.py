@@ -393,6 +393,8 @@ class DummyTTS(TTS):
         Returns:
             tuple: (wav_file, phoneme)
         """
+        with open(wav_file, "wb") as f:
+            f.write(b"audio")
         return wav_file, None
 
 class TestSession(unittest.TestCase):
