@@ -1,82 +1,71 @@
-# Control Panel Page Plugins
+# Control panel pages
 
-**Entry point group:** `opm.control_panel.page`
-**Template:** `ovos_plugin_manager.templates.control_panel`
+<!-- agent-hint
+covers: the opm.control_panel.page group, the ControlPanelPage fields and the discovery helpers
+source: ovos_plugin_manager/control_panel.py, ovos_plugin_manager/templates/control_panel.py
+generated: no
+verify: python3 docs/check_examples.py
+see: ../plugin-types.md, gui-adapter.md
+-->
 
-A control panel page plugin (a *panel extension*) adds a page to
-[ovos-control-panel](https://github.com/OpenVoiceOS/ovos-control-panel), the local web UI
-for OpenVoiceOS devices. It is for what a skill's or plugin's `controlpanel.json` cannot
-say: a drawing editor, a live preview, a flow of its own. A package that only needs a
-settings form or a few buttons keeps to `controlpanel.json`.
-
-Like a persona, a page is a description, not a class: the entry point points at a `dict`.
+A control panel page plugin adds a page to [ovos-control-panel](https://github.com/OpenVoiceOS/ovos-control-panel), the local web interface of a device. The entry point points at a dictionary, not a class. The group is `opm.control_panel.page`.
 
 ```toml
 [project.entry-points."opm.control_panel.page"]
-mark1 = "ovos_control_panel_mark1:PAGE"
+my-page = "my_package:PAGE"
 ```
-
----
-
-## `ControlPanelPage`
 
 ```python
 from ovos_plugin_manager.templates.control_panel import ControlPanelPage
 
 PAGE: ControlPanelPage = {
     "api_version": 1,
-    "id": "network",
-    "path": "/network",
-    "title": {"key": "nav.network", "label": "Network"},
-    "group": "everyday",
-    "needs": ["ovos-PHAL-plugin-network-manager"],
-    "icon": "icon.svg",
+    "id": "my-page",
+    "path": "/my-page",
+    "title": {"key": "nav.my_page", "label": "My page"},
+    "group": "device",
     "html": "page.html",
-    "i18n": "i18n",
-    "routes": routes,
 }
 ```
 
-`ControlPanelPage` is a `TypedDict`: the panel still reads a plain `dict`, and annotating
-`PAGE` with it lets a type checker catch a missing or misspelled field.
+`ControlPanelPage` is a `TypedDict`, so a type checker finds a missing or misspelled field.
 
-| Field | Required | What it is |
-|---|---|---|
-| `api_version` | yes | The version of the page contract the page is written for (`1`). |
-| `id` | yes | Unique, lowercase, `a-z0-9-`. |
-| `path` | yes | Where the page is served. Starts with `/`. |
-| `title` | yes | `{"key": ..., "label": ...}`: an i18n key and the English text, for the menu and window title. |
-| `group` | yes | The menu group: one of the panel's own (`everyday`, `library`, `music`, `voice`, `understanding`, `device`, `screen`, `maintenance`) or one in `groups`. |
-| `html` | yes | The page's body: a file next to the page's module, or `(package, name)`. |
-| `heading` | no | The page's heading, when it should say more than the menu does. |
-| `order` | no | Position within the group, lowest first. Default 100. |
-| `groups` | no | Menu groups the page defines. |
-| `needs` | no | Packages that make the page work; any one is enough. Without them the page leaves the menu. |
-| `icon` | no | An SVG file next to the module, used as a mask in the menu's colour. |
-| `assets` | no | A folder of files served under `/pages/<id>/`. |
-| `i18n` | no | A folder of `<lang>.json` files with the page's own texts. |
-| `routes` | no | A function that adds the page's own API routes. |
-| `uploads` | no | Routes of the page's own that take an upload: `{path: largest body in bytes}`. |
-| `manual` | no | A link to the page's section of the technical manual. |
+## Fields
 
-The control panel owns this contract and validates every page it loads: its
-[docs/pages.md](https://github.com/OpenVoiceOS/ovos-control-panel/blob/dev/docs/pages.md)
-is the full reference. A page whose description is broken is left out of the menu and named
-in the panel's log; it never stops the panel from starting.
+<!-- check: source templates/control_panel.py -->
+
+| Field | Required | Content |
+| :--- | :--- | :--- |
+| `api_version` | yes | the version of the page contract, `1` |
+| `id` | yes | a unique name of `a-z0-9-` |
+| `path` | yes | where the panel serves the page. It starts with `/` |
+| `title` | yes | `key` for translation and `label` in English |
+| `group` | yes | a menu group of the panel, or one in `groups` |
+| `html` | yes | the body: a file next to the module, or `(package, name)` |
+| `heading` | no | the heading of the page |
+| `order` | no | the position in the group. The default is 100 |
+| `groups` | no | menu groups that the page defines |
+| `needs` | no | packages of which one must be installed |
+| `icon` | no | an SVG file next to the module |
+| `assets` | no | a folder of files that the panel serves |
+| `i18n` | no | a folder of `<lang>.json` files |
+| `routes` | no | a function that adds routes |
+| `uploads` | no | the routes that take a file, with the largest size of each |
+| `manual` | no | a link to the technical manual |
+
+The panel owns this contract and checks each page. Its [page reference](https://github.com/OpenVoiceOS/ovos-control-panel/blob/dev/docs/pages.md) lists the menu groups and the meaning of each field.
 
 ## Discovery
 
 ```python
-from ovos_plugin_manager.control_panel import (
-    find_control_panel_page_plugins, load_control_panel_page_plugin)
+from ovos_plugin_manager.control_panel import (find_control_panel_page_plugins,
+                                              load_control_panel_page_plugin)
 
-find_control_panel_page_plugins()     # {"mark1": {...}, "network": {...}}
-load_control_panel_page_plugin("mark1")  # the page description, or None
+pages = find_control_panel_page_plugins()
+page = load_control_panel_page_plugin("my-page")  # or None
 ```
 
-There is no `.config` entry point: like a persona, a page description is its own
-configuration.
+A page has no `.config` entry point.
 
 ---
-
-[← Media Provider](media-provider.md) · [Home](../index.md)
+[← GUI adapters](gui-adapter.md) · [Home](../index.md) · [Next →](../deprecated.md)

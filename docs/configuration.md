@@ -1,159 +1,110 @@
-# Configuration Utilities
+# Configuration
 
-`ovos_plugin_manager.utils.config` has helpers to resolve plugin configuration from the
-global OVOS config (`ovos.conf` / `mycroft.conf`), filter language-specific options, and
-sort them by priority.
+<!-- agent-hint
+covers: the config section that each factory reads, fallback modules, the config entry points and priority
+source: ovos_plugin_manager/utils/config.py, ovos_plugin_manager/tts.py, ovos_plugin_manager/vad.py, ovos_plugin_manager/language.py
+generated: no
+verify: python3 docs/check_examples.py
+see: writing-plugins.md, api/stt.md
+-->
 
-## `get_plugin_config`
+A factory reads a section of the OVOS configuration, selects a plugin and builds it. This page lists the sections and the helpers that resolve them. The configuration is `mycroft.conf`, as `ovos-config` loads it.
 
-```python
-def get_plugin_config(
-    config: Optional[dict] = None,
-    section: str = None,
-    module: Optional[str] = None,
-) -> dict
+## Factories
+
+<!-- check: source stt.py tts.py wakewords.py vad.py microphone.py g2p.py audio2ipa.py language.py vc.py keywords.py segmentation.py tokenization.py postag.py coreference.py gui.py -->
+
+| Factory | Section | Module when none is set |
+| :--- | :--- | :--- |
+| `OVOSSTTFactory` | `stt` | none, the factory needs one |
+| `OVOSTTSFactory` | `tts` | none, `create` raises `ValueError` |
+| `OVOSWakeWordFactory` | `hotwords`, one entry for each word | none, each entry needs one |
+| `OVOSVADFactory` | `listener`, `VAD` | none, `"dummy"` selects the base class |
+| `OVOSMicrophoneFactory` | `listener`, `microphone` | none, the factory needs one |
+| `OVOSG2PFactory` | `g2p` | `"dummy"`, the base class |
+| `OVOSAudio2IPAFactory` | `audio2ipa` | none, the factory needs one |
+| `OVOSLangDetectionFactory` | `language`, `detection_module` | none, the factory needs one |
+| `OVOSLangTranslationFactory` | `language`, `translation_module` | none, the factory needs one |
+| `OVOSVoiceClonerFactory` | `voice_clone` | none, the factory needs one |
+| `OVOSKeywordExtractorFactory` | `keyword_extract` | `ovos-keyword-plugin-dummy` |
+| `OVOSUtteranceSegmenterFactory` | `segmentation` | `ovos-segmentation-plugin-quebrafrases` |
+| `OVOSTokenizerFactory` | `tokenization` | `ovos-tokenization-plugin-quebrafrases` |
+| `OVOSPosTaggerFactory` | `postag` | `ovos-postag-plugin-dummy` |
+| `OVOSCoreferenceSolverFactory` | `coref` | `"dummy"` |
+| `OVOSGuiFactory` | `gui` | `"generic"`, the base class |
+
+The package declares no entry points of its own. A default that names a plugin needs the package that publishes it.
+
+The `module` key names the plugin. A key with the same name holds the settings of that plugin.
+
+```json
+{
+  "tts": {
+    "module": "my-tts",
+    "my-tts": {"voice": "alan"}
+  }
+}
 ```
 
-Resolve a merged configuration dict for a plugin. Configuration precedence, highest to lowest:
+## Fallback module
 
-1. Module-specific block: `config[section][module]`
-2. Section-level defaults: `config[section]` (scalar keys only)
-3. Top-level `lang`: `config['lang']`
+The STT and TTS factories do not follow a fallback. The VAD, microphone, G2P, language detection and translation factories do. They read `fallback_module` from the settings block of a plugin that fails, and try that plugin. The chain stops when it names no untried plugin, and the factory raises the last error.
 
-**Parameters**
+```json
+{
+  "g2p": {
+    "module": "my-g2p",
+    "my-g2p": {"fallback_module": "dummy"}
+  }
+}
+```
 
-| Name | Type | Description |
-|---|---|---|
-| `config` | `dict` | Base configuration to parse. Defaults to `Configuration()`. |
-| `section` | `str` | Top-level config key for the plugin category (e.g. `"stt"`, `"tts"`, `"hotwords"`). |
-| `module` | `str` | Plugin entry point name to look up inside `config[section]`. If omitted, reads from `config[section]['module']`. |
+The wake word factory has a different key, `fallback_ww`. See [wake words](api/wake-word.md).
 
-**Returns** `dict`: merged config with at least `module` and `lang` keys, except for the
-`hotwords`, `VAD`, `listener`, and `gui` sections.
+## get_plugin_config
 
-**Example**
+`ovos_plugin_manager.utils.config.get_plugin_config(config, section, module)` returns one dictionary for one plugin.
+
+1. It takes the section from `config`, or from the loaded configuration when `config` is `None`.
+2. It takes the settings block of `module`. The default `module` is the `module` key of the section.
+3. It adds each section value that is not a dictionary, when the block does not set it. It leaves out `module`, `translation_module` and `detection_module`.
+4. It adds the top level `lang`, except for the `hotwords`, `VAD`, `listener` and `gui` sections.
+
+A block value wins over a section value.
 
 ```python
 from ovos_plugin_manager.utils.config import get_plugin_config
 
-cfg = get_plugin_config(section="stt", module="ovos-stt-plugin-whisper")
-# {'module': 'ovos-stt-plugin-whisper', 'lang': 'en-US', ...}
+config = {
+    "lang": "en-US",
+    "tts": {
+        "module": "ovos_tts_plugin_espeakng",
+        "ovos_tts_plugin_espeakng": {"lang": "de-DE", "voice": "german-mbrola-5"}
+    }
+}
+tts_config = get_plugin_config(config, "tts")
 ```
 
----
+Here `tts_config["lang"]` is `de-DE`, because the block of the plugin wins over the top level value.
 
-## `load_plugin_configs`
+## Settings that a plugin ships
 
-```python
-def load_plugin_configs(
-    plug_name: str,
-    plug_type: Optional[PluginConfigTypes] = None,
-    normalize_language_keys: bool = False,
-) -> Union[dict, list]
-```
+A plugin can publish the settings that it supports, for example one entry for each voice. It adds an entry point with the name `<plugin name>.config` to the group `<plugin group>.config`, for example `opm.tts.config`. The object is a dictionary of language to a list of settings.
 
-Load language and variant configuration for a single plugin by calling its `.config` entry
-point.
+<!-- check: functions utils/config.py -->
 
-**Parameters**
+| Function | Result |
+| :--- | :--- |
+| `load_plugin_configs(plug_name, plug_type=None, normalize_language_keys=False)` | the object of one plugin |
+| `load_configs_for_plugin_type(plug_type)` | plugin name to its object, for each installed plugin |
+| `get_plugin_supported_languages(plug_type)` | language to a list of plugin names |
+| `get_plugin_language_configs(plug_type, lang, include_dialects=False)` | plugin name to the settings for `lang` |
+| `get_valid_plugin_configs(configs, lang, include_dialects)` | the settings of one plugin that match `lang` |
+| `sort_plugin_configs(configs)` | each list in ascending order of `priority` |
 
-| Name | Type | Description |
-|---|---|---|
-| `plug_name` | `str` | Plugin entry point name (e.g. `"ovos-tts-plugin-piper"`). |
-| `plug_type` | `PluginConfigTypes` | Config entry point group (e.g. `PluginConfigTypes.TTS`). |
-| `normalize_language_keys` | `bool` | Standardize dict keys to BCP-47 format via `langcodes`. |
+For a user interface, `PluginUIHelper` in `ovos_plugin_manager.utils.ui` turns STT and TTS settings into a list of options.
 
-**Returns** `dict` of `{lang: [list_of_config_dicts]}` or `list`.
+`sort_plugin_configs` uses 60 when an entry has no `priority`. It puts the lowest number first. It drops a plugin whose list is empty or invalid. With `include_dialects`, `get_valid_plugin_configs` adds 15 to the priority of an entry for another dialect.
 
 ---
-
-## `load_configs_for_plugin_type`
-
-```python
-def load_configs_for_plugin_type(plug_type: PluginTypes) -> dict
-```
-
-Load configs for all installed plugins of the given type.
-
-**Returns** `{plugin_name: {lang: [configs]}}`.
-
----
-
-## `get_plugin_language_configs`
-
-```python
-def get_plugin_language_configs(
-    plug_type: PluginTypes,
-    lang: str,
-    include_dialects: bool = False,
-) -> dict
-```
-
-Return configs for all plugins of `plug_type` that support `lang`.
-
-**Parameters**
-
-| Name | Type | Description |
-|---|---|---|
-| `plug_type` | `PluginTypes` | Plugin category to search. |
-| `lang` | `str` | BCP-47 language code (e.g. `"en-US"`). |
-| `include_dialects` | `bool` | If `True`, also include configs for other dialects of the same macro-language. |
-
-**Returns** `{plugin_name: [list_of_valid_config_dicts]}`.
-
----
-
-## `get_plugin_supported_languages`
-
-```python
-def get_plugin_supported_languages(plug_type: PluginTypes) -> dict
-```
-
-Return a mapping of language code to list of plugin names that support that language.
-
-**Returns** `{lang: [plugin_name, ...]}`.
-
----
-
-## `sort_plugin_configs`
-
-```python
-def sort_plugin_configs(configs: dict) -> dict
-```
-
-Sort each plugin's config list by the `"priority"` key. Lower values mean higher priority.
-The function removes invalid or empty config lists.
-
-**Returns** `{plugin_name: [sorted_configs]}`.
-
----
-
-## `get_valid_plugin_configs`
-
-```python
-def get_valid_plugin_configs(
-    configs: dict,
-    lang: str,
-    include_dialects: bool,
-) -> list
-```
-
-Filter a single plugin's `{lang: [configs]}` dict to configs that match `lang`.
-When `include_dialects=True`, the result also includes configs for closely related
-dialects, with a +15 priority bonus.
-
----
-
-## Config priority
-
-Within a config list, entries are sorted by their `"priority"` key. Higher values mean a
-more preferred config. Factory methods iterate through the list from the end, so the
-highest-priority entry runs last.
-
-The default priority is `60`. A dialect match adds `15` to reach `75`, so it wins over a
-generic language match at the default priority.
-
----
-
-[← Writing a Plugin](writing-plugins.md) · [Home](index.md) · [Transformers →](transformers.md)
-
+[← Plugin types](plugin-types.md) · [Home](index.md) · [Next →](writing-plugins.md)

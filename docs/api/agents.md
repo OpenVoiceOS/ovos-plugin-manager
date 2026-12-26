@@ -1,250 +1,119 @@
-# Agent & Solver Plugins
+# Agent plugins
 
-OVOS provides two generations of NLP backend plugins:
+<!-- agent-hint
+covers: the agent engine classes, their methods, AgentMessage and the persona dictionaries
+source: ovos_plugin_manager/templates/agents.py, ovos_plugin_manager/agents.py, ovos_plugin_manager/persona.py
+generated: no
+verify: python3 docs/check_examples.py
+see: agent-tools.md, ../deprecated.md
+-->
 
-- **Agent engines** (`opm.agents.*`) — current, actively developed
-- **Solver plugins** (`opm.solver.*`) — **deprecated**, will be removed in the next major release
+Agent plugins give a persona its parts: chat, retrieval, ranking, summaries and other language tasks. Each task has its own class and its own group, as [plugin types](../plugin-types.md#agents-and-personas) lists. This page is for the author of an engine and for a program that loads one.
 
-Both live in `ovos_plugin_manager.templates.agents` and
-`ovos_plugin_manager.templates.solvers` respectively.
-
----
-
-## Agent Engines (current)
-
-All agent engines ultimately derive from `AbstractAgentEngine` (in
-`ovos_plugin_manager.thirdparty.solvers` / `AbstractSolver`).
-
-### Common `AbstractSolver` constructor
+## A chat engine
 
 ```python
-AbstractSolver(
-    config: Optional[dict] = None,
-    translator: Optional[LanguageTranslator] = None,
-    detector: Optional[LanguageDetector] = None,
-    priority: int = 50,
-    enable_tx: bool = False,
-    enable_cache: bool = False,
-    internal_lang: Optional[str] = None,
-)
+from ovos_plugin_manager.templates.agents import AgentMessage, ChatEngine, MessageRole
+
+
+class EchoChat(ChatEngine):
+
+    def continue_chat(self, messages, session_id="default", lang=None,
+                      units=None, tools=None):
+        return AgentMessage(role=MessageRole.ASSISTANT, content=messages[-1].content)
 ```
 
-| Attribute | Description |
-|---|---|
-| `default_lang` | Internal language (BCP-47). Queries not in `supported_langs` are auto-translated. |
-| `supported_langs` | Languages the plugin natively supports (from config). |
-| `enable_tx` | If `True`, inputs are translated to `default_lang` and outputs translated back. |
-| `enable_cache` | Cache results on disk via `JsonStorageXDG`. |
-| `priority` | Solver priority (lower = higher priority). Default 50. |
-
-### Auto-translation decorators
-
-`@auto_translate(translate_keys=[...])` and `@auto_detect_lang(text_keys=[...])` can be
-applied to solver methods to transparently handle translation.
-
----
-
-### `ChatEngine`
-
-**Entry point:** `opm.agents.chat`
-
-Streaming/non-streaming conversational LLM backend.
-
-#### Abstract method
+```toml
+[project.entry-points."opm.agents.chat"]
+my-echo-chat = "my_package:EchoChat"
+```
 
 ```python
-def continue_chat(self, messages: List[AgentMessage],
-                  session_id: str = "default",
-                  lang: Optional[str] = None,
-                  units: Optional[str] = None) -> AgentMessage
+from ovos_plugin_manager.agents import load_chat_plugin
+
+engine = load_chat_plugin("my-echo-chat")(config={})
+answer = engine.get_response("hello")
 ```
 
-Generate a response given a list of `AgentMessage` objects.
+The package has no factory for agent plugins. The program that uses an engine passes its settings dictionary to the class. Each engine has the `lang` property. It is the `lang` setting, or the language of the session.
+
+## Messages
+
+An `AgentMessage` has a `role` and a `content`. A `MessageRole` is `SYSTEM`, `DEVELOPER`, `USER`, `ASSISTANT` or `TOOL`. An assistant message that asks for tools has `tool_calls`, a list of `ToolCall(id, name, arguments)`. A tool result is a `TOOL` message with `tool_call_id` and `name`. `MultimodalAgentMessage` adds `image_content`, `audio_content` and `file_content`, each a list of base64 strings.
+
+## ChatEngine
+
+<!-- check: methods templates/agents.py:ChatEngine -->
+
+| Method | Use |
+| :--- | :--- |
+| `continue_chat(messages, session_id='default', lang=None, units=None, tools=None)` | the plugin implements it. Return the next `AgentMessage` |
+| `stream_tokens(messages, session_id='default', lang=None, units=None)` | by default, the words of the answer of `continue_chat` |
+| `stream_sentences(messages, session_id='default', lang=None, units=None)` | by default, the lines of the answer |
+| `get_response(utterance, session_id='default', lang=None, units=None)` | the text answer to one utterance |
+
+An engine that can use tools sets `supports_tools = True`. Pass `ToolBox` objects, tool dictionaries in the OpenAI form, or both in `tools`. The engine turns them into one list with [`ToolBox.normalize_tools`](agent-tools.md). The three helper methods do not pass `tools`. A `continue_chat` override without `tools` or `**kwargs` logs a warning.
+
+A `MultimodalChatEngine` extends `ChatEngine`. Its `continue_chat` takes and returns `MultimodalAgentMessage` objects. It adds `stream_chat`, and its `get_response` also takes image, audio and file content.
+
+## Other engines
+
+<!-- check: methods templates/agents.py:RetrievalEngine -->
+
+| Retrieval | Use |
+| :--- | :--- |
+| `query(query, lang=None, k=3)` | up to `k` `(content, score)` items |
+
+`DocumentIndexerEngine` adds `ingest_corpus(corpus)` for a list of texts. `QAIndexerEngine` adds `ingest_corpus(corpus)` for a dictionary of question to answer.
+
+<!-- check: methods templates/agents.py:ReRankerEngine -->
+
+| Ranking | Use |
+| :--- | :--- |
+| `rerank(query, options, lang=None, return_index=False)` | `(score, option)` items, or `(score, index)` |
+| `select_answer(query, options, lang=None, return_index=False)` | the first item of `rerank` |
+
+<!-- check: source templates/agents.py -->
+
+| Class | Method that the plugin implements |
+| :--- | :--- |
+| `SummarizerEngine` | `summarize`, of a document |
+| `ChatSummarizerEngine` | `summarize`, of a list of messages |
+| `ExtractiveQAEngine` | `get_best_passage` |
+| `OptionMatcherEngine` | `match_option`, which returns an option or `None` |
+| `YesNoEngine` | `yes_or_no`, which returns `True`, `False` or `None` |
+| `NaturalLanguageInferenceEngine` | `predict_entailment` |
+| `MultimodalAdapter` | `convert`, from a multimodal message to a text message |
+
+<!-- check: methods templates/agents.py:CoreferenceEngine -->
+
+| Coreference | Use |
+| :--- | :--- |
+| `solve_corefs(text, lang)` | the plugin implements it |
+| `contains_corefs(text, lang)` | the plugin implements it |
+| `resolve(text, lang=None, use_memory=False)` | call the two methods above. With `use_memory`, keep what they learn |
+| `set_context(pronoun, entity, lang=None)` | say what a pronoun means |
+| `reset_context(lang=None)` | forget |
+
+The `context_ttl` setting is the number of seconds that a learned entry stays. The default is 120.
+
+## Conversation memory
+
+A memory plugin extends `AgentContextManager`.
+
+<!-- check: methods templates/agents.py:AgentContextManager -->
+
+| Method | Use |
+| :--- | :--- |
+| `get_history(session_id)` | the messages of a session |
+| `update_history(new_messages, session_id)` | add messages to a session |
+| `build_conversation_context(utterance, session_id)` | the messages for the next answer. The last one is the utterance of the user |
+
+The plugin implements all three. The `system_prompt` property reads the `system_prompt` setting.
+
+## Personas
+
+A persona is a dictionary that a package publishes under `opm.plugin.persona`. `ovos_plugin_manager.persona.find_persona_plugins()` returns them. This package does not read their keys. The program that runs the persona does.
 
 ---
-
-### `RetrievalEngine`
-
-**Entry point:** `opm.agents.retrieval`
-
-Base for retrieval-augmented generation backends.
-
----
-
-### `DocumentIndexerEngine`
-
-**Entry point:** `opm.agents.retrieval.documents`
-
-Index and search a corpus of documents.
-
----
-
-### `QAIndexerEngine`
-
-**Entry point:** `opm.agents.retrieval.qa`
-
-QA-specific retrieval over a question→answer corpus.
-
----
-
-### `ReRankerEngine`
-
-**Entry point:** `opm.agents.reranker`
-
-Rank a list of candidates by relevance to a query.
-
----
-
-### `SummarizerEngine`
-
-**Entry point:** `opm.agents.summarizer`
-
-Summarize a document.
-
----
-
-### `ExtractiveQAEngine`
-
-**Entry point:** `opm.agents.extractive_qa`
-
-Extract the best passage from a document that answers a question.
-
----
-
-### `NaturalLanguageInferenceEngine`
-
-**Entry point:** `opm.agents.nli`
-
-Determine whether a premise entails a hypothesis.
-
----
-
-### `AgentContextManager`
-
-**Entry point:** `opm.agents.memory`
-
-Manage conversational context / session memory for agent plugins.
-
-```python
-from ovos_plugin_manager.templates.agents import AgentContextManager, AgentMessage
-```
-
-#### Abstract methods
-
-```python
-def get_history(self, session_id: str) -> List[AgentMessage]
-def update_history(self, new_messages: List[AgentMessage], session_id: str)
-```
-
-#### Property
-
-```python
-@property
-def system_prompt(self) -> str
-```
-
-Returns the system prompt string from config (`config['system_prompt']`).
-
----
-
-### `AgentMessage` dataclass
-
-```python
-from ovos_plugin_manager.templates.agents import AgentMessage, MessageRole
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `role` | `MessageRole` | `SYSTEM`, `DEVELOPER`, `USER`, or `ASSISTANT`. |
-| `content` | `str` | Message text. |
-
----
-
-## Deprecated Solver Plugins
-
-> These classes are in `ovos_plugin_manager.templates.solvers` and will be removed in the
-> next major release. Migrate to the corresponding agent engines.
-
-| Deprecated class | Replacement |
-|---|---|
-| `QuestionSolver` | `ChatEngine` / `RetrievalEngine` |
-| `ChatMessageSolver` | `ChatEngine` |
-| `CorpusSolver` | `DocumentIndexerEngine` / `QAIndexerEngine` |
-| `TldrSolver` | `SummarizerEngine` |
-| `EvidenceSolver` | `ExtractiveQAEngine` |
-| `MultipleChoiceSolver` | `ReRankerEngine` |
-| `EntailmentSolver` | `NaturalLanguageInferenceEngine` |
-
-### `QuestionSolver` (deprecated)
-
-**Entry point:** `opm.solver.question`
-
-#### Abstract method
-
-```python
-def get_spoken_answer(self, query: str, lang: Optional[str] = None, units: Optional[str] = None) -> Optional[str]
-```
-
-#### Public methods (with auto-translation)
-
-- `spoken_answer(query, lang, units)` — return spoken answer string
-- `search(query, lang, units)` — return data dict (cached)
-- `visual_answer(query, lang, units)` — return image path/URL
-- `long_answer(query, lang, units)` — return `[{"title", "summary", "img"}, ...]`
-- `stream_utterances(query, lang, units)` — yield answer sentences
-
-### `TldrSolver` (deprecated)
-
-**Entry point:** `opm.solver.summarization`
-
-#### Abstract method
-
-```python
-def get_tldr(self, document: str, lang: Optional[str] = None) -> str
-```
-
-#### Public method
-
-- `tldr(document, lang)` — with auto-translation
-
-### `EvidenceSolver` (deprecated)
-
-**Entry point:** `opm.solver.reading_comprehension`
-
-#### Abstract method
-
-```python
-def get_best_passage(self, evidence: str, question: str, lang: Optional[str] = None) -> str
-```
-
-#### Public method
-
-- `extract_answer(evidence, question, lang)` — with auto-translation
-
-### `MultipleChoiceSolver` (deprecated)
-
-**Entry point:** `opm.solver.multiple_choice`
-
-#### Abstract method
-
-```python
-def rerank(self, query: str, options: List[str], lang: Optional[str] = None, return_index: bool = False) -> List[Tuple[float, Union[str, int]]]
-```
-
-#### Public method
-
-- `select_answer(query, options, lang, return_index)` — returns best option (or its index)
-
-### `EntailmentSolver` (deprecated)
-
-**Entry point:** `opm.solver.entailment`
-
-#### Abstract method
-
-```python
-def check_entailment(self, premise: str, hypothesis: str, lang: Optional[str] = None) -> bool
-```
-
-#### Public method
-
-- `entails(premise, hypothesis, lang)` — with auto-translation
+[← Pipeline](pipeline.md) · [Home](../index.md) · [Next →](agent-tools.md)

@@ -1,213 +1,153 @@
-# Transformer Plugins
+# Transformers
 
-Transformers are lightweight plugins that intercept and optionally modify data at various
-stages of the OVOS pipeline. All transformers share a common interface:
-`bind(bus)`, `initialize()`, `transform(...)`, `default_shutdown()`.
+<!-- agent-hint
+covers: the transformer template classes, the runner services, their configuration sections, order and cancellation
+source: ovos_plugin_manager/transformer_services.py, ovos_plugin_manager/templates/transformers.py
+generated: no
+verify: python3 docs/check_examples.py
+see: ../configuration.md, pipeline.md
+-->
 
----
+A transformer plugin changes one thing at a fixed point of the voice pipeline, for example the audio before speech to text or the sentence before speech. A runner service loads the transformers of one type and calls them in order. This page is for the author of a transformer and for a program that runs one.
 
-## Audio Transformers
-
-**Entry point group:** `opm.transformer.audio`
-**Template:** `ovos_plugin_manager.templates.transformers.AudioTransformer`
-
-Run during the listen stage, receiving raw audio chunks from the microphone before STT.
-
-### Constructor
+## Write a transformer
 
 ```python
-AudioTransformer(name: str, priority: int = 50, config: Optional[dict] = None)
+from ovos_plugin_manager.templates.transformers import UtteranceTransformer
+
+
+class Lowercase(UtteranceTransformer):
+
+    def __init__(self, config=None):
+        super().__init__("my-lowercase", priority=40, config=config)
+
+    def transform(self, utterances, context=None):
+        return [u.lower() for u in utterances], {}
 ```
 
-| Attribute | Description |
-|---|---|
-| `noise_feed` | `ReadWriteStream` — 3-second buffer of non-speech audio. |
-| `hotword_feed` | `ReadWriteStream` — 3-second buffer of hotword audio. |
-| `speech_feed` | `ReadWriteStream` — 10-second buffer of speech audio. |
-| `sample_rate` | Audio sample rate (from `listener` config, default 16000). |
-| `sample_width` | Bytes per sample (default 2). |
-| `channels` | Number of channels (default 1). |
-
-### Transform stages
-
-| Method | When called | Notes |
-|---|---|---|
-| `on_audio(chunk)` | For every non-speech chunk | May modify and return chunk. |
-| `on_hotword(chunk)` | When a hotword is detected | May prepare for incoming speech. |
-| `on_speech(chunk)` | For each chunk during recording | May modify and return chunk. |
-| `on_speech_end(chunk)` | Full utterance audio is ready | May modify and return audio. |
-| `transform(audio_data)` | After `on_speech_end` | Return `(audio_data, context_dict)`. Additional context is merged into the utterance message. |
-
-### `reset()`
-
-Clear all audio buffers. Called at the end of each prediction cycle.
-
----
-
-## `AudioLanguageDetector`
-
-**Entry point group:** `opm.transformer.audio` (same as `AudioTransformer`)
-**Template:** `ovos_plugin_manager.templates.transformers.AudioLanguageDetector`
-
-Extends `AudioTransformer`. Detects spoken language from audio.
-
-### Abstract method
-
-#### `detect(audio_data: bytes, valid_langs: Optional[List[str]] = None) -> Tuple[str, float]`
-
-Return `(bcp47_lang, confidence)`.
-
-### Provided method
-
-#### `transform(audio_data: bytes) -> Tuple[bytes, dict]`
-
-Calls `detect` and returns the audio unchanged plus context
-`{"stt_lang": lang, "lang_probability": prob}`.
-
----
-
-## Utterance Transformers
-
-**Entry point group:** `opm.transformer.text`
-**Template:** `ovos_plugin_manager.templates.transformers.UtteranceTransformer`
-
-Run after STT, before the intent service.
-
-### Constructor
-
-```python
-UtteranceTransformer(name: str, priority: int = 50, config: Optional[dict] = None)
+```toml
+[project.entry-points."opm.transformer.text"]
+my-lowercase = "my_package:Lowercase"
 ```
 
-### Abstract-ish method
+The entry point name is the key of the configuration section. A transformer that gets no settings reads the block of its `name` in that section.
 
-#### `transform(utterances: List[str], context: dict = None) -> Tuple[List[str], dict]`
+## Enable it
 
-Optionally rewrite utterances and/or return additional context. Default returns inputs
-unchanged.
-
----
-
-## Metadata Transformers
-
-**Entry point group:** `opm.transformer.metadata`
-**Template:** `ovos_plugin_manager.templates.transformers.MetadataTransformer`
-
-Run after utterance transformers, before intent matching. Used to inject or normalise
-`Message.context`.
-
-### Method
-
-#### `transform(context: dict = None) -> dict`
-
-Return a (possibly modified) context dict.
-
----
-
-## Intent Transformers
-
-**Entry point group:** `opm.transformer.intent`
-**Template:** `ovos_plugin_manager.templates.transformers.IntentTransformer`
-
-Run after intent matching, before the intent handler fires. Can inject data into the
-matched intent (e.g. perform NER).
-
-### Abstract method
-
-#### `transform(intent: IntentHandlerMatch) -> IntentHandlerMatch`
-
-Modify or augment the `IntentHandlerMatch` before it is dispatched to the skill.
-`intent.lang` is the language that the match was performed in. When it is `None`, the plugin did not state the language.
-
----
-
-## Typed-Slots Transformers
-
-**Entry point group:** `opm.transformer.typed_slots`
-**Template:** `ovos_plugin_manager.templates.transformers.TypedSlotsTransformer`
-
-Run after the utterance and metadata transformer chains, before intent matching. The
-plugin computes and returns the typed-slots map for the declared types it is given;
-the orchestrator selects a single loaded plugin, hands it the declared types, drops
-any key naming an unregistered type, replaces whatever map a producer already placed
-on the Message, discards the map when a later utterance rewrite invalidates its
-spans, and carries the surviving map to dispatch. The plugin never touches
-`utterances` or `Message.context`.
-
-### Method
-
-#### `transform(utterances: List[str], declared_types: FrozenSet[str], session) -> Dict[str, List[dict]]`
-
-Return a dict mapping type name to a list of `{"span": [start, end], "surface": str,
-"value": ...}` entries.
-
----
-
-## Dialog Transformers
-
-**Entry point group:** `opm.transformer.dialog`
-**Template:** `ovos_plugin_manager.templates.transformers.DialogTransformer`
-
-Run before TTS. Modify the dialog text before it is spoken.
-
-### Method
-
-#### `transform(dialog: str, context: dict = None) -> Tuple[str, dict]`
-
-Return `(modified_dialog, updated_context)`.
-
----
-
-## TTS Transformers
-
-**Entry point group:** `opm.transformer.tts`
-**Template:** `ovos_plugin_manager.templates.transformers.TTSTransformer`
-
-Run after TTS synthesis, before playback. Can post-process the generated WAV file
-(e.g. apply audio effects).
-
-### Method
-
-#### `transform(wav_file: str, context: dict = None) -> Tuple[str, dict]`
-
-Return `(path_to_transformed_wav, updated_context)`.
-
----
-
-## Common interface (all transformers)
-
-| Method | Description |
-|---|---|
-| `bind(bus=None)` | Attach the OVOS message bus. |
-| `initialize()` | Perform any startup actions (subscribe to bus events, load models, etc.). |
-| `default_shutdown()` | Release resources and unsubscribe from bus events. |
-
-### Priority
-
-Lower `priority` values run first. Default is `50`.
-
----
-
-## Configuration
-
-Each transformer type reads config from its own section in `ovos.conf`:
+A runner loads only the plugins that the configuration names. An entry with `"active": false` stays off.
 
 ```json
 {
   "utterance_transformers": {
-    "my-utterance-transformer": {"enabled": true, "some_option": 42}
-  },
-  "audio_transformers": {
-    "my-audio-transformer": {"sample_rate": 16000}
-  },
-  "dialog_transformers": {
-    "my-dialog-transformer": {}
-  },
-  "metadata_transformers": {
-    "my-metadata-transformer": {}
-  },
-  "intent_transformers": {
-    "my-intent-transformer": {}
+    "my-lowercase": {}
   }
 }
 ```
+
+## Run a chain
+
+```python
+from ovos_plugin_manager.transformer_services import UtteranceTransformersService
+
+service = UtteranceTransformersService(config={"my-lowercase": {}})
+utterances, context = service.transform(["Hello World"], {"lang": "en-US"})
+service.shutdown()
+```
+
+The `config` argument is the whole configuration or the section itself. A mapping without the section key counts as the section. Each runner also takes a `bus`, or gets one later with `set_bus`. It has the `plugins` property, in order of execution, and `get_available_plugins`.
+
+## The runners
+
+| Runner | Template class | Section | Group |
+| :--- | :--- | :--- | :--- |
+| `AudioTransformersService` | `AudioTransformer` | `audio_transformers` | `opm.transformer.audio` |
+| `UtteranceTransformersService` | `UtteranceTransformer` | `utterance_transformers` | `opm.transformer.text` |
+| `MetadataTransformersService` | `MetadataTransformer` | `metadata_transformers` | `opm.transformer.metadata` |
+| `IntentTransformersService` | `IntentTransformer` | `intent_transformers` | `opm.transformer.intent` |
+| `DialogTransformersService` | `DialogTransformer` | `dialog_transformers` | `opm.transformer.dialog` |
+| `TTSTransformersService` | `TTSTransformer` | `tts_transformers` | `opm.transformer.tts` |
+
+The package has no runner for `TypedSlotsTransformer`, the `opm.transformer.typed_slots` group.
+
+## What each method receives
+
+<!-- check: methods templates/transformers.py:UtteranceTransformer -->
+
+| Utterance transformer | Returns |
+| :--- | :--- |
+| `transform(utterances, context=None)` | `(utterances, context changes)` |
+
+<!-- check: methods templates/transformers.py:MetadataTransformer -->
+
+| Metadata transformer | Returns |
+| :--- | :--- |
+| `transform(context=None)` | a context dictionary |
+
+<!-- check: methods templates/transformers.py:IntentTransformer -->
+
+| Intent transformer | Returns |
+| :--- | :--- |
+| `transform(intent)` | the `IntentHandlerMatch`, with the same `match_type` and `skill_id` |
+
+<!-- check: methods templates/transformers.py:DialogTransformer -->
+
+| Dialog transformer | Returns |
+| :--- | :--- |
+| `transform(dialog, context=None)` | `(dialog, context)` |
+
+<!-- check: methods templates/transformers.py:TTSTransformer -->
+
+| TTS transformer | Returns |
+| :--- | :--- |
+| `transform(wav_file, context=None)` | `(wav_file, context)` |
+
+<!-- check: methods templates/transformers.py:TypedSlotsTransformer -->
+
+| Typed slots transformer | Returns |
+| :--- | :--- |
+| `transform(utterances, declared_types, session)` | a dictionary of slots. `supported_types` names the types |
+
+An audio transformer receives the audio in chunks. The runner calls `feed_audio_chunk`, `feed_hotword_chunk` and `feed_speech_chunk`, and the plugin overrides these hooks.
+
+<!-- check: methods templates/transformers.py:AudioTransformer -->
+
+| Audio transformer hook | Audio |
+| :--- | :--- |
+| `on_audio(audio_data)` | audio that is not speech |
+| `on_hotword(audio_data)` | the wake word |
+| `on_speech(audio_data)` | speech |
+| `on_speech_end(audio_data)` | the whole spoken part |
+| `transform(audio_data)` | return `(audio, context)` |
+
+`AudioLanguageDetector` is an audio transformer that implements `detect(audio_data, valid_langs=None)`, which returns `(lang, probability)`. Its `transform` puts `stt_lang` and `lang_probability` in the context.
+
+A runner drops the output of a transformer that returns the wrong shape or that raises an error. The chain continues. `DialogTransformersService` does not check the type of the dialog. See [issue 526](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/526).
+
+## Order
+
+A runner calls the plugin with the lowest `priority` first. The default priority is 50. An `order` list in the section replaces the priorities. A plugin that is not in the list does not run.
+
+```json
+{
+  "utterance_transformers": {
+    "order": ["first-plugin", "second-plugin"]
+  }
+}
+```
+
+The argument `sort_ascending=False` turns the order around. It is deprecated.
+
+## Cancel an utterance
+
+A transformer stops the chain when its context has `"canceled": true`. It gives the reason in `cancel_reason`. Without a reason, the runner writes `other`. The runner writes `cancel_by` with the name of the plugin. The program that runs the chain ends the utterance. The intent runner has no cancellation.
+
+## Skills that dialog transformers leave alone
+
+`DialogTransformersService` does not change the dialog of a skill in `blacklisted_skills`. The default list holds `skill-ovos-icanhazdadjokes.openvoiceos`.
+
+## The audio section
+
+`AudioTransformersService` also reads `listener` > `audio_transformers`, which is deprecated. The top level `audio_transformers` section wins.
+
+---
+[← Text analysis](text-analysis.md) · [Home](../index.md) · [Next →](pipeline.md)

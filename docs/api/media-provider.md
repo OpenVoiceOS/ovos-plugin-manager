@@ -1,71 +1,82 @@
-# Media Provider Plugins
+# Media providers
 
-**Entry point group:** `opm.media.provider`
-**Template:** `ovos_plugin_manager.templates.media_provider`
+<!-- agent-hint
+covers: the MediaProvider template class, the loader and the media_providers section
+source: ovos_plugin_manager/media_provider.py, ovos_plugin_manager/templates/media_provider.py
+generated: no
+verify: python3 docs/check_examples.py
+see: media-backend.md, skills-and-streams.md
+-->
 
-`MediaProvider` plugins are the media *catalog/search* layer the OCP pipeline queries
-in-process. They replace the old OCP search skills (`OVOSCommonPlaybackSkill` +
-`@ocp_search`): instead of broadcasting `ovos.common_play.query` over the bus and waiting
-for skills to answer, the pipeline loads providers in-process, gates them by routing, and
-calls `search()` directly.
+A media provider plugin searches a catalog, for example a radio directory or a music service, and returns items that can play. A provider plugin takes the place of an OCP search skill. The group is `opm.media.provider`.
 
----
+## Install the extra
 
-## `MediaProvider` base class
+The provider types use [mediavocab](https://pypi.org/project/mediavocab/). Install it with the `media` extra.
+
+```bash
+uv pip install --prerelease=allow "ovos-plugin-manager[media]"
+```
+
+## Write a provider
 
 ```python
 from ovos_plugin_manager.templates.media_provider import MediaProvider
+
+
+class MyRadio(MediaProvider):
+    name = "my-radio"
+
+    def search(self, signals, lang="en-us", *, supported_playback_types=None,
+               blocked_genres=None, region=None, session_id=None):
+        return []  # a list of mediavocab Release objects
 ```
 
-| Class attribute | Type | Purpose |
-|---|---|---|
-| `name` | `str` | Stable provider name — registry key and downstream `skill_id`. |
-| `media` | `Set[MediaType]` | Media-type gate. Empty ⇒ universal. |
-| `playback_type` | `Set[PlaybackType]` | Playback-type gate (`mediavocab.taxonomy.PlaybackType`). Empty ⇒ universal. |
-| `genre_filter` | `Set[str]` | Genre-tag gate (`mediavocab.taxonomy.genre`). Empty ⇒ no gate. |
+```toml
+[project.entry-points."opm.media.provider"]
+my-radio = "my_package:MyRadio"
+```
 
-### Abstract methods (must implement)
+<!-- check: methods templates/media_provider.py:MediaProvider -->
 
-- `is_available() -> bool` — true if API keys / optional deps / network are present now.
-- `search(signals: Signals, lang="en-us") -> List[Release]` — return candidate playables,
-  each ranked via `Release.match_confidence` (`0.0`–`1.0`).
+| Method | Use |
+| :--- | :--- |
+| `search(signals, lang='en-us', *, supported_playback_types=None, blocked_genres=None, region=None, session_id=None)` | the plugin implements it. Return a list of `Release` |
+| `shutdown()` | release resources |
 
-### Provided methods
+`signals` is a `mediavocab.Signals` object that describes the request. The other arguments narrow the search. The constructor is `MediaProvider(config=None)`.
 
-- `matches(signals) -> bool` — default three-axis routing gate (`provider_matches`); only
-  override if the `(media, playback_type, genre_filter)` gate is wrong.
-- `featured_media(lang="en-us") -> List[Release]` — optional curated/home content.
-- `search_safe(signals, lang="en-us")` — `search()` that never raises (returns `[]`),
-  used by the pipeline's thread-pool dispatch.
-- `shutdown()` — release resources.
-
----
-
-## Discovery / loading helpers
+## Load providers
 
 ```python
-from ovos_plugin_manager.media_provider import (
-    find_media_provider_plugins,   # {name: class}
-    load_media_provider_plugin,    # name -> class
-    load_media_providers,          # instantiate every enabled+available provider
-)
+from ovos_plugin_manager.media_provider import load_media_providers
+
+providers = load_media_providers()  # name to instance
 ```
 
-Per-provider config lives under `mycroft.conf` → `media_providers` → `<name>`; a provider
-is skipped when its config sets `"enabled": false` or when `is_available()` returns false.
+`load_media_providers` builds each installed provider. It skips a provider whose settings have `"enabled": false`. It logs a provider that fails to load and continues. A provider that lacks a key or network access must return an empty list from `search`.
+
+```json
+{
+  "media_providers": {
+    "my-radio": {"enabled": true}
+  }
+}
+```
+
+The settings of a provider are under `media_providers` > `<entry point name>`.
+
+## Helpers
+
+<!-- check: functions media_provider.py -->
+
+| Function | Result |
+| :--- | :--- |
+| `find_media_provider_plugins()` | name to class of each installed provider |
+| `load_media_provider_plugin(module_name)` | one class, or `None` |
+| `get_media_provider_configs()` | plugin name to its published settings |
+| `get_media_provider_module_configs(module_name)` | the published settings of one provider |
+| `load_media_providers(config=None)` | the instances, from `config` or the `media_providers` section |
 
 ---
-
-## Spec conformance
-
-Implements **OVOS-OCP-1**. A `MediaProvider` returns `list[mediavocab.Release]` and is
-routed by the same **three-axis** gate (`media` / `playback_type` / `genre_filter`) as
-`mediavocab.models.protocols.MetadataProvider`, reusing `provider_matches`. The contract
-differs from a metadata *resolver* in one way: a resolver returns a single best identity
-match, while media *discovery* returns many candidate playables. Stream extraction is
-unchanged — `Release.uri` may be a `"{sei}//{uri}"` deferred stream resolved at playback
-by the existing `opm.ocp.extractor` plugins.
-
-> Note: `mediavocab.taxonomy.PlaybackType` (routing axis) is distinct from
-> `ovos_utils.ocp.PlaybackType` (backend selector); the two are bridged in the
-> pipeline/player, not in the provider.
+[← Agent tools](agent-tools.md) · [Home](../index.md) · [Next →](media-backend.md)

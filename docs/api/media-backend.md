@@ -1,4 +1,12 @@
-# Media Backend Plugins
+# Media backends
+
+<!-- agent-hint
+covers: the MediaBackend template class, its verbs, events, the stop-before-start rule and threads
+source: ovos_plugin_manager/templates/media.py
+generated: no
+verify: python3 docs/check_examples.py
+see: media-provider.md, skills-and-streams.md
+-->
 
 **Entry point groups:** `opm.media.audio`, `opm.media.video`, `opm.media.web`
 **Template:** `ovos_plugin_manager.templates.media`
@@ -81,3 +89,6 @@ The second `_stop()` runs on a daemon thread with the name `MediaBackend-late-st
 The host can call `stop()` on one thread while it calls `load_track()` or `play()` on another thread. `stop()` marks as stopped the play that is current when it begins. `_stop()` acts on what the player holds when it runs, so a host that opens a play at the same time can lose that play.
 
 If two threads of a player report the same late `TRACK_START` at the same time, `_stop()` is called one time.
+
+---
+[← Media providers](media-provider.md) · [Home](../index.md) · [Next →](skills-and-streams.md)
