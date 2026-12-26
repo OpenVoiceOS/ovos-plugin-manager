@@ -28,7 +28,9 @@ The docstrings of the template are the full contract. This page gives the parts 
 | `load_track(uri, metadata)` | `load_track` | nothing; the return value says if the load worked. A player with no prepare step starts here and reports `TRACK_START` |
 | `play()` | `play` | `TRACK_START` when the player confirms the start |
 | `stop()` | `_stop` | `STOPPED`, or nothing when the status listener reports it |
-| `pause()`, `resume()` | `pause`, `resume` | `PAUSED`, `RESUMED` when it observes them; both are optional |
+| `pause()`, `resume()` | `pause`, `resume` | `PAUSED`, `RESUMED` when it observes them; both events are optional |
+
+The plugin also implements `supported_uris()`, which returns the list of URI types that the player can open. All six methods, `supported_uris`, `load_track`, `play`, `_stop`, `pause` and `resume`, are abstract.
 
 The end of a track is `END_OF_MEDIA`, `STOPPED` or `ERROR`. `END_OF_MEDIA` and `ERROR` must carry the `uri` of the track. A callback that only sees "the player is idle" calls `report_track_end(uri, error)`, and the template selects the event.
 

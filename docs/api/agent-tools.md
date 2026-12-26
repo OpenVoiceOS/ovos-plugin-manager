@@ -69,7 +69,7 @@ result = Calculator().call_tool("add", {"a": 1, "b": 2})
 
 The constructor runs `discover_tools`. When that fails, the toolbox tries again at the first lookup.
 
-`call_tool` raises `ValueError` for an unknown tool or a wrong input. It raises `RuntimeError` when the tool fails or its output is wrong.
+`call_tool` raises `ValueError` for an unknown tool or for an input that does not match the schema. It raises `RuntimeError` when the input is neither a dictionary nor a `ToolArguments` object, when the tool fails or when its output is wrong.
 
 ## Bus messages
 

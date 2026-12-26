@@ -62,7 +62,7 @@ The base class reads these keys of the plugin settings.
 | :--- | :--- | :--- |
 | `voice` | `"default"` | the voice name |
 | `lang` | the language of the session | the language of the engine |
-| `enable_cache` | `True` | keep the synthesized files |
+| `enable_cache` | `True` | use the file of an earlier request for the same sentence. With `False`, each request synthesizes again, and the files stay in the cache folder |
 | `sentence_tokenize` | off | split an utterance into sentences |
 | `log_timestamps` | `False` | log the time of each synthesis step |
 | `persist_cache` | `False` | keep the cache after a restart |

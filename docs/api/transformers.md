@@ -58,6 +58,8 @@ The `config` argument is the whole configuration or the section itself. A mappin
 
 ## The runners
 
+<!-- check: source transformer_services.py templates/transformers.py utils/__init__.py -->
+
 | Runner | Template class | Section | Group |
 | :--- | :--- | :--- | :--- |
 | `AudioTransformersService` | `AudioTransformer` | `audio_transformers` | `opm.transformer.audio` |
