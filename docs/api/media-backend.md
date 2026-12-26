@@ -1,4 +1,12 @@
-# Media Backend Plugins
+# Media backends
+
+<!-- agent-hint
+covers: the MediaBackend template class, its verbs, events, the stop-before-start rule and threads
+source: ovos_plugin_manager/templates/media.py
+generated: no
+verify: python3 docs/check_examples.py
+see: media-provider.md, skills-and-streams.md
+-->
 
 **Entry point groups:** `opm.media.audio`, `opm.media.video`, `opm.media.web`
 **Template:** `ovos_plugin_manager.templates.media`
@@ -20,7 +28,9 @@ The docstrings of the template are the full contract. This page gives the parts 
 | `load_track(uri, metadata)` | `load_track` | nothing; the return value says if the load worked. A player with no prepare step starts here and reports `TRACK_START` |
 | `play()` | `play` | `TRACK_START` when the player confirms the start |
 | `stop()` | `_stop` | `STOPPED`, or nothing when the status listener reports it |
-| `pause()`, `resume()` | `pause`, `resume` | `PAUSED`, `RESUMED` when it observes them; both are optional |
+| `pause()`, `resume()` | `pause`, `resume` | `PAUSED`, `RESUMED` when it observes them; both events are optional |
+
+The plugin also implements `supported_uris()`, which returns the list of URI types that the player can open. All six methods, `supported_uris`, `load_track`, `play`, `_stop`, `pause` and `resume`, are abstract.
 
 The end of a track is `END_OF_MEDIA`, `STOPPED` or `ERROR`. `END_OF_MEDIA` and `ERROR` must carry the `uri` of the track. A callback that only sees "the player is idle" calls `report_track_end(uri, error)`, and the template selects the event.
 
@@ -81,3 +91,6 @@ The second `_stop()` runs on a daemon thread with the name `MediaBackend-late-st
 The host can call `stop()` on one thread while it calls `load_track()` or `play()` on another thread. `stop()` marks as stopped the play that is current when it begins. `_stop()` acts on what the player holds when it runs, so a host that opens a play at the same time can lose that play.
 
 If two threads of a player report the same late `TRACK_START` at the same time, `_stop()` is called one time.
+
+---
+[← Media providers](media-provider.md) · [Home](../index.md) · [Next →](skills-and-streams.md)

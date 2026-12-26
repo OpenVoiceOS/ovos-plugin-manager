@@ -1,83 +1,55 @@
+# OVOS Plugin Manager documentation
 
-# OVOS Plugin Manager (OPM) Documentation
+<!-- agent-hint
+covers: the reading order of the documentation pages
+source: ovos_plugin_manager/utils/__init__.py:PluginTypes
+generated: no
+verify: python3 docs/check_examples.py
+see: plugin-types.md, ../README.md
+-->
 
-`ovos-plugin-manager` (OPM) is the plugin discovery, loading, and configuration framework
-for the OpenVoiceOS ecosystem. It defines the base classes (templates) that OVOS plugins
-implement, and it has factory methods and utilities to find and load installed plugins at
-runtime through Python entry points.
+OPM finds and loads the plugins of OpenVoiceOS. It knows 65 entry point groups, deprecated ones included.
 
-## Contents
+## Quickstart
 
-- [Installation Utilities](installation.md): `pip_install`, `search_pip`
-- [Plugin Types & Entry Points](plugin-types.md): full `PluginTypes` enum and `setup.py` entry point names
-- [Writing a Plugin](writing-plugins.md): step-by-step guide with `setup.py` template
-- [Configuration Utilities](configuration.md): `get_plugin_config`, language configs, sorting
-- [Transformer Pipelines](transformers.md): the six transformer chains, runner services, config, ordering and deployment surfaces
-- [Voice Cloning Plugins](voice-clone.md): the `opm.vc` audio-to-audio voice conversion contract
-- [Agent Plugins](agents.md): all available ChatEngine, ToolBox, and Persona plugins with entry point registry
-- **API References**
-  - [STT](api/stt.md): Speech-to-Text
-  - [TTS](api/tts.md): Text-to-Speech
-  - [Wake Word](api/wake-word.md): Hotword / Wake Word detection
-  - [VAD](api/vad.md): Voice Activity Detection
-  - [Microphone](api/microphone.md): Audio input sources
-  - [PHAL](api/phal.md): Platform/Hardware Abstraction Layer
-  - [Transformers](api/transformers.md): Audio, Utterance, Dialog, Metadata, TTS, Intent transformers
-  - [Agents & Solvers](api/agents.md): NLP solver and agent engine plugins
-  - [Agent Tools](api/agent-tools.md): ToolBox plugin API (`opm.agents.toolbox`)
-  - [Pipeline](api/pipeline.md): Intent matching pipeline plugins
-  - [Media Provider](api/media-provider.md): OCP catalog/search providers (`opm.media.provider`, OVOS-OCP-1)
-  - [Media Backend](api/media-backend.md): audio, video and web players (`opm.media.audio`, `opm.media.video`, `opm.media.web`)
-  - [Control Panel Page](api/control-panel.md): pages for ovos-control-panel (`opm.control_panel.page`)
-  - [Language](api/language.md): Translation and language detection plugins
+Some features on these pages are in prereleases only, so install a prerelease. The [README](../README.md#install) lists those parts and the extras.
 
-## Architecture Overview
-
+```bash
+uv pip install --prerelease=allow ovos-plugin-manager
 ```
-ovos-core / ovos-dinkum-listener / ovos-audio
-        │
-        └── ovos-plugin-manager
-                ├── find_plugins(PluginTypes.STT)   → {name: entrypoint, ...}
-                ├── load_plugin(name, PluginTypes.STT) → Class
-                └── OVOSSTTFactory.create(config)   → STT instance
-```
-
-Plugins are Python packages that register themselves under a well-known entry point group
-(for example, `opm.stt`). OPM calls `importlib.metadata.entry_points()` to discover
-installed plugins without any manual registration.
-
-## Quick Start
-
-### Find all installed STT plugins
 
 ```python
 from ovos_plugin_manager.stt import find_stt_plugins
-plugins = find_stt_plugins()
-# {'ovos-stt-plugin-whisper': <class 'WhisperSTT'>, ...}
+
+print(sorted(find_stt_plugins()))  # the names of the installed STT plugins
 ```
 
-### Load a plugin class by entry point name
+## Pages
 
-```python
-from ovos_plugin_manager.stt import load_stt_plugin
-MySTT = load_stt_plugin("ovos-stt-plugin-whisper")
-stt = MySTT(config={"lang": "en-US"})
-```
+Read the pages in this order.
 
-### Create a plugin from configuration
-
-```python
-from ovos_plugin_manager.stt import OVOSSTTFactory
-# reads stt.module from mycroft.conf / ovos.conf
-stt = OVOSSTTFactory.create()
-```
-
-### Inspect a plugin (installed or not)
-
-```python
-from ovos_plugin_manager.plugin_entry import OpenVoiceOSPlugin
-p = OpenVoiceOSPlugin.from_name("ovos-stt-plugin-whisper")
-print(p.human_name)   # "Whisper STT"
-print(p.is_installed) # True
-print(p.json)         # full metadata dict
-```
+| Page | What you get |
+| :--- | :--- |
+| [Plugin types](plugin-types.md) | the group, discovery function and class of each type |
+| [Configuration](configuration.md) | what each factory reads and how settings merge |
+| [Writing a plugin](writing-plugins.md) | a plugin from class to entry point |
+| [Speech to text](api/stt.md) | the STT classes and helpers |
+| [Text to speech](api/tts.md) | the TTS classes, cache settings and voices |
+| [Wake words](api/wake-word.md) | the hotword classes and the `hotwords` section |
+| [Voice activity detection](api/vad.md) | the VAD class and its settings |
+| [Microphone](api/microphone.md) | the audio source class |
+| [Language](api/language.md) | the detection and translation classes |
+| [Voice cloning](voice-clone.md) | the audio to audio voice class |
+| [Text analysis](api/text-analysis.md) | phonemes, keywords, tokens, triples and embeddings |
+| [Transformers](api/transformers.md) | writing and running the chains |
+| [Pipeline](api/pipeline.md) | intent matching plugins |
+| [Agents](api/agents.md) | the agent engine classes |
+| [Agent tools](api/agent-tools.md) | tools that an agent can call |
+| [Media providers](api/media-provider.md) | catalog search plugins |
+| [Media backends](api/media-backend.md) | the player contract |
+| [Skills and streams](api/skills-and-streams.md) | skill plugins and stream extractors |
+| [PHAL](api/phal.md) | hardware plugins and their bus messages |
+| [GUI adapters](api/gui-adapter.md) | display plugins |
+| [Control panel pages](api/control-panel.md) | pages for the web interface |
+| [Deprecated parts](deprecated.md) | what replaces each old part |
+| [Prerelease quirks](prerelease-quirks.md) | how an alpha differs from the stable release |

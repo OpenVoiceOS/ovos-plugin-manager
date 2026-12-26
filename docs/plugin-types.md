@@ -1,193 +1,134 @@
-# Plugin Types & Entry Points
+# Plugin types
 
-OPM discovers all OVOS plugins through Python package entry points. The `PluginTypes` enum
-in `ovos_plugin_manager.utils` maps plugin categories to their canonical entry point group
-names. A matching `PluginConfigTypes` enum has the `.config` sub-group names that plugins
-use to expose supported-language configuration.
+<!-- agent-hint
+covers: every entry point group that ovos-plugin-manager loads, its discovery function and template class
+source: ovos_plugin_manager/utils/__init__.py:PluginTypes, ovos_plugin_manager/utils/__init__.py:find_plugins
+generated: no
+verify: python3 docs/check_examples.py
+see: writing-plugins.md, configuration.md
+-->
 
-## PluginTypes Enum
+This page lists the entry point group of each plugin type, the function that finds the installed plugins and the class that a plugin extends. A plugin is a Python object that a package publishes under one of these groups.
 
-### Speech and audio
+## Find and load a plugin
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `STT` | `opm.stt` | `STT` |
-| `TTS` | `opm.tts` | `TTS` |
-| `WAKEWORD` | `opm.wake_word` | `HotWordEngine` |
-| `WAKEWORD_VERIFIER` | `opm.wake_word.verifier` | `HotWordVerifier` |
+Each type has a module with a `find_*` function. It returns a dictionary of entry point name to loaded object.
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `VAD` | `opm.VAD` | `VADEngine` |
-| `MIC` | `opm.microphone` | `OVOSMicrophone` |
+```python
+from ovos_plugin_manager.stt import find_stt_plugins, load_stt_plugin
 
-### Hardware, skills, and the pipeline
+for name, plugin_class in find_stt_plugins().items():
+    print(name, plugin_class)
+```
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `PHAL` | `opm.phal` | `PHALPlugin` |
-| `ADMIN` | `opm.phal.admin` | `AdminPlugin` |
-| `SKILL` | `opm.skill` | N/A |
-| `GUI` | `opm.gui` | N/A |
+`load_stt_plugin(name)` returns one class. It returns `None` and logs a warning when the name is not installed.
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `GUI_ADAPTER` | `opm.gui_adapter` | N/A |
-| `PIPELINE` | `opm.pipeline` | `PipelinePlugin` |
-| `CONTROL_PANEL_PAGE` | `opm.control_panel.page` | `ControlPanelPage` (a page description, not a class) |
+The generic functions take a `PluginTypes` member.
 
-### Language and transformers
+```python
+from ovos_plugin_manager.utils import PluginTypes, find_plugins, load_plugin
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `TRANSLATE` | `opm.lang.translate` | `LanguageTranslator` |
-| `LANG_DETECT` | `opm.lang.detect` | `LanguageDetector` |
-| `UTTERANCE_TRANSFORMER` | `opm.transformer.text` | `UtteranceTransformer` |
-| `METADATA_TRANSFORMER` | `opm.transformer.metadata` | `MetadataTransformer` |
+tts_plugins = find_plugins(PluginTypes.TTS)
+engine_class = load_plugin("my-tts", PluginTypes.TTS)
+```
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `AUDIO_TRANSFORMER` | `opm.transformer.audio` | `AudioTransformer` |
-| `DIALOG_TRANSFORMER` | `opm.transformer.dialog` | `DialogTransformer` |
-| `TTS_TRANSFORMER` | `opm.transformer.tts` | `TTSTransformer` |
-| `INTENT_TRANSFORMER` | `opm.transformer.intent` | `IntentTransformer` |
-| `TYPED_SLOTS_TRANSFORMER` | `opm.transformer.typed_slots` | `TypedSlotsTransformer` |
+A plugin that fails to import does not stop the discovery. The manager logs the error and leaves the plugin out.
 
-### Phonemes, voice, and text processing
+## Audio and speech
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `PHONEME` | `opm.g2p` | `Grapheme2PhonemePlugin` |
-| `AUDIO2IPA` | `opm.audio2ipa` | `Audio2IPAPlugin` |
-| `VOICE_CLONE` | `opm.vc` | `VoiceClonePlugin` |
-| `KEYWORD_EXTRACTION` | `opm.keywords` | `KeywordExtractor` |
+<!-- check: groups -->
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `UTTERANCE_SEGMENTATION` | `opm.segmentation` | `UtteranceSegmenter` |
-| `TOKENIZATION` | `opm.tokenization` | `Tokenizer` |
-| `POSTAG` | `opm.postag` | `PosTagger` |
+| Group | Discovery function | Template class |
+| :--- | :--- | :--- |
+| `opm.stt` | `stt.find_stt_plugins` | `templates.stt.STT` |
+| `opm.tts` | `tts.find_tts_plugins` | `templates.tts.TTS` |
+| `opm.wake_word` | `wakewords.find_wake_word_plugins` | `templates.hotwords.HotWordEngine` |
+| `opm.wake_word.verifier` | `wakewords.find_wake_word_verifier_plugins` | `templates.hotwords.HotWordVerifier` |
+| `opm.VAD` | `vad.find_vad_plugins` | `templates.vad.VADEngine` |
+| `opm.microphone` | `microphone.find_microphone_plugins` | `templates.microphone.Microphone` |
+| `opm.g2p` | `g2p.find_g2p_plugins` | `templates.g2p.Grapheme2PhonemePlugin` |
+| `opm.audio2ipa` | `audio2ipa.find_audio2ipa_plugins` | `templates.audio2ipa.Audio2IPA` |
+| `opm.vc` | `vc.find_voice_clone_plugins` | `templates.vc.VoiceClonePlugin` |
 
-### Embeddings and knowledge
+## Text, language and intents
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `EMBEDDINGS` | `opm.embeddings` | N/A |
-| `TEXT_EMBEDDINGS` | `opm.embeddings.text` | N/A |
-| `VOICE_EMBEDDINGS` | `opm.embeddings.voice` | N/A |
-| `IMAGE_EMBEDDINGS` | `opm.embeddings.image` | N/A |
+<!-- check: groups -->
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `FACE_EMBEDDINGS` | `opm.embeddings.face` | N/A |
-| `TRIPLES` | `opm.triples` | N/A |
+| Group | Discovery function | Template class |
+| :--- | :--- | :--- |
+| `opm.lang.translate` | `language.find_tx_plugins` | `templates.language.LanguageTranslator` |
+| `opm.lang.detect` | `language.find_lang_detect_plugins` | `templates.language.LanguageDetector` |
+| `opm.pipeline` | `pipeline.find_pipeline_plugins` | `templates.pipeline.PipelinePlugin` |
+| `opm.keywords` | `keywords.find_keyword_extract_plugins` | `templates.keywords.KeywordExtractor` |
+| `opm.segmentation` | `segmentation.find_segmentation_plugins` | `templates.segmentation.Segmenter` |
+| `opm.tokenization` | `tokenization.find_tokenization_plugins` | `templates.tokenization.Tokenizer` |
+| `opm.postag` | `postag.find_postag_plugins` | `templates.postag.PosTagger` |
+| `opm.triples` | `triples.find_triples_plugins` | `templates.triples.TriplesExtractor` |
+| `opm.embeddings` | `embeddings.find_embeddings_db_plugins` | `templates.embeddings.EmbeddingsDB` |
+| `opm.embeddings.text` | `embeddings.find_text_embeddings_plugins` | `templates.embeddings.TextEmbedder` |
+| `opm.embeddings.voice` | `embeddings.find_voice_embeddings_plugins` | `templates.embeddings.VoiceEmbedder` |
+| `opm.embeddings.image` | `embeddings.find_image_embeddings_plugins` | `templates.embeddings.ImageEmbedder` |
+| `opm.embeddings.face` | `embeddings.find_face_embeddings_plugins` | `templates.embeddings.FaceEmbedder` |
 
-### Media
+The `find_triples_plugins` function does not read the `opm.triples` group. See [limits](api/text-analysis.md#limits).
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `STREAM_EXTRACTOR` | `opm.ocp.extractor` | N/A |
-| `MEDIA_PROVIDER` | `opm.media.provider` | `MediaProvider` |
-| `AUDIO_PLAYER` | `opm.media.audio` | `AudioPlayerBackend` |
-| `VIDEO_PLAYER` | `opm.media.video` | `VideoPlayerBackend` |
+## Transformers
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `WEB_PLAYER` | `opm.media.web` | `WebPlayerBackend` |
+<!-- check: groups -->
 
-### Agents
+| Group | Discovery function | Template class |
+| :--- | :--- | :--- |
+| `opm.transformer.audio` | `audio_transformers.find_audio_transformer_plugins` | `templates.transformers.AudioTransformer` |
+| `opm.transformer.text` | `text_transformers.find_utterance_transformer_plugins` | `templates.transformers.UtteranceTransformer` |
+| `opm.transformer.metadata` | `metadata_transformers.find_metadata_transformer_plugins` | `templates.transformers.MetadataTransformer` |
+| `opm.transformer.intent` | `intent_transformers.find_intent_transformer_plugins` | `templates.transformers.IntentTransformer` |
+| `opm.transformer.typed_slots` | `typed_slots_transformers.find_typed_slots_transformer_plugins` | `templates.transformers.TypedSlotsTransformer` |
+| `opm.transformer.dialog` | `dialog_transformers.find_dialog_transformer_plugins` | `templates.transformers.DialogTransformer` |
+| `opm.transformer.tts` | `tts_transformers.find_tts_transformer_plugins` | `templates.transformers.TTSTransformer` |
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `PERSONA` | `opm.plugin.persona` | N/A |
-| `AGENT_MEMORY` | `opm.agents.memory` | `AgentContextManager` |
-| `AGENT_CHAT` | `opm.agents.chat` | `ChatEngine` |
-| `AGENT_CHAT_MULTIMODAL` | `opm.agents.chat.multimodal` | N/A |
+## Agents and personas
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `AGENT_RETRIEVAL` | `opm.agents.retrieval` | `RetrievalEngine` |
-| `AGENT_DOC_RETRIEVAL` | `opm.agents.retrieval.documents` | `DocumentIndexerEngine` |
-| `AGENT_QA_RETRIEVAL` | `opm.agents.retrieval.qa` | `QAIndexerEngine` |
-| `AGENT_RERANKER` | `opm.agents.reranker` | `ReRankerEngine` |
+<!-- check: groups -->
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `AGENT_SUMMARIZER` | `opm.agents.summarizer` | `SummarizerEngine` |
-| `AGENT_CHAT_SUMMARIZER` | `opm.agents.summarizer.chat` | N/A |
-| `AGENT_EXTRACTIVE_QA` | `opm.agents.extractive_qa` | `ExtractiveQAEngine` |
-| `AGENT_NLI` | `opm.agents.nli` | `NaturalLanguageInferenceEngine` |
+| Group | Discovery function | Template class |
+| :--- | :--- | :--- |
+| `opm.agents.chat` | `agents.find_chat_plugins` | `templates.agents.ChatEngine` |
+| `opm.agents.chat.multimodal` | `agents.find_multimodal_chat_plugins` | `templates.agents.MultimodalChatEngine` |
+| `opm.agents.memory` | `agents.find_memory_plugins` | `templates.agents.AgentContextManager` |
+| `opm.agents.multimodal_adapter` | `agents.find_multimodal_adapter_plugins` | `templates.agents.MultimodalAdapter` |
+| `opm.agents.retrieval` | `agents.find_retrieval_plugins` | `templates.agents.RetrievalEngine` |
+| `opm.agents.retrieval.documents` | `agents.find_document_indexer_plugins` | `templates.agents.DocumentIndexerEngine` |
+| `opm.agents.retrieval.qa` | `agents.find_qa_indexer_plugins` | `templates.agents.QAIndexerEngine` |
+| `opm.agents.reranker` | `agents.find_reranker_plugins` | `templates.agents.ReRankerEngine` |
+| `opm.agents.summarizer` | `agents.find_summarizer_plugins` | `templates.agents.SummarizerEngine` |
+| `opm.agents.summarizer.chat` | `agents.find_chat_summarizer_plugins` | `templates.agents.ChatSummarizerEngine` |
+| `opm.agents.extractive_qa` | `agents.find_extractive_qa_plugins` | `templates.agents.ExtractiveQAEngine` |
+| `opm.agents.nli` | `agents.find_natural_language_inference_plugins` | `templates.agents.NaturalLanguageInferenceEngine` |
+| `opm.agents.coref` | `agents.find_coreference_plugins` | `templates.agents.CoreferenceEngine` |
+| `opm.agents.yesno` | `agents.find_yesno_plugins` | `templates.agents.YesNoEngine` |
+| `opm.agents.option_matcher` | `agents.find_option_matcher_plugins` | `templates.agents.OptionMatcherEngine` |
+| `opm.agents.toolbox` | `persona.find_toolbox_plugins` | `templates.agent_tools.ToolBox` |
+| `opm.plugin.persona` | `persona.find_persona_plugins` | a dictionary, not a class |
 
-| Enum value | Entry point group | Template base class |
-|---|---|---|
-| `AGENT_COREF` | `opm.agents.coref` | N/A |
-| `AGENT_YES_NO` | `opm.agents.yesno` | N/A |
-| `AGENT_MULTIMODAL_ADAPTER` | `opm.agents.multimodal_adapter` | N/A |
-| `AGENT_TOOLBOX` | `opm.agents.toolbox` | `ToolBox` |
+## Media, screen, hardware and skills
 
-### Deprecated solver types
+<!-- check: groups -->
 
-The `AGENT_*` types above replace these. They will be removed in the next major release.
+| Group | Discovery function | Template class |
+| :--- | :--- | :--- |
+| `opm.media.audio` | `ocp.find_ocp_audio_plugins` | `templates.media.AudioPlayerBackend` |
+| `opm.media.video` | `ocp.find_ocp_video_plugins` | `templates.media.VideoPlayerBackend` |
+| `opm.media.web` | `ocp.find_ocp_web_plugins` | `templates.media.WebPlayerBackend` |
+| `opm.media.provider` | `media_provider.find_media_provider_plugins` | `templates.media_provider.MediaProvider` |
+| `opm.ocp.extractor` | `ocp.find_ocp_plugins` | `templates.ocp.OCPStreamExtractor` |
+| `opm.gui` | `gui.find_gui_plugins` | `templates.gui.GUIExtension` |
+| `opm.gui_adapter` | `gui.find_gui_adapter_plugins` | `templates.gui.AbstractGUIPlugin` |
+| `opm.control_panel.page` | `control_panel.find_control_panel_page_plugins` | `templates.control_panel.ControlPanelPage` |
+| `opm.phal` | `phal.find_phal_plugins` | `templates.phal.PHALPlugin` |
+| `opm.phal.admin` | `phal.find_admin_plugins` | `templates.phal.AdminPlugin` |
+| `opm.skill` | `skills.find_skill_plugins` | a skill class from ovos-workshop |
 
-| Enum value | Entry point group |
-|---|---|
-| `QUESTION_SOLVER` | `opm.solver.question` |
-| `CHAT_SOLVER` | `opm.solver.chat` |
-| `TLDR_SOLVER` | `opm.solver.summarization` |
-| `ENTAILMENT_SOLVER` | `opm.solver.entailment` |
-
-| Enum value | Entry point group |
-|---|---|
-| `MULTIPLE_CHOICE_SOLVER` | `opm.solver.multiple_choice` |
-| `READING_COMPREHENSION_SOLVER` | `opm.solver.reading_comprehension` |
-| `COREFERENCE_SOLVER` | `opm.coreference` |
-
-## Legacy / Deprecated Entry Points
-
-OPM still recognizes these old entry point names and maps them internally to their
-canonical equivalents. Do not use them in new plugins.
-
-| Old name | Canonical name |
-|---|---|
-| `mycroft.plugin.stt` | `opm.stt` |
-| `mycroft.plugin.tts` | `opm.tts` |
-| `mycroft.plugin.wake_word` | `opm.wake_word` |
-| `ovos.plugin.phal` | `opm.phal` |
-
-| Old name | Canonical name |
-|---|---|
-| `ovos.plugin.phal.admin` | `opm.phal.admin` |
-| `ovos.plugin.VAD` | `opm.vad` |
-| `ovos.plugin.microphone` | `opm.microphone` |
-| `ovos.plugin.skill` | `opm.skill` |
-
-| Old name | Canonical name |
-|---|---|
-| `ovos.plugin.gui` | `opm.gui` |
-| `ovos.plugin.g2p` | `opm.g2p` |
-| `ovos.plugin.audio2ipa` | `opm.audio2ipa` |
-| `neon.plugin.lang.translate` | `opm.lang.translate` |
-
-| Old name | Canonical name |
-|---|---|
-| `neon.plugin.lang.detect` | `opm.lang.detect` |
-| `neon.plugin.text` | `opm.transformer.text` |
-| `neon.plugin.metadata` | `opm.transformer.metadata` |
-| `neon.plugin.audio` | `opm.transformer.audio` |
-
-| Old name | Canonical name |
-|---|---|
-| `neon.plugin.solver` | `opm.solver.question` |
-| `intentbox.coreference` | `opm.coreference` |
-| `intentbox.keywords` | `opm.keywords` |
-| `intentbox.segmentation` | `opm.segmentation` |
-
-| Old name | Canonical name |
-|---|---|
-| `intentbox.tokenization` | `opm.tokenization` |
-| `intentbox.postag` | `opm.postag` |
-| `ovos.ocp.extractor` | `opm.ocp.extractor` |
+The groups of the deprecated types are on the [deprecated page](deprecated.md).
 
 ---
-
-[← Installation](installation.md) · [Home](index.md) · [Writing a Plugin →](writing-plugins.md)
+[Home](index.md) · [Next →](configuration.md)

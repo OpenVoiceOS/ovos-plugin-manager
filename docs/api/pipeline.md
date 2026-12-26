@@ -1,83 +1,82 @@
-# Pipeline Plugins
+# Pipeline plugins
 
-**Entry point group:** `opm.pipeline`
-**Template:** `ovos_plugin_manager.templates.pipeline`
+<!-- agent-hint
+covers: the PipelinePlugin and ConfidenceMatcherPipeline template classes, IntentHandlerMatch and the pipeline factory
+source: ovos_plugin_manager/pipeline.py, ovos_plugin_manager/templates/pipeline.py
+generated: no
+verify: python3 docs/check_examples.py
+see: transformers.md, ../configuration.md
+-->
 
-Pipeline plugins implement intent-matching stages for `ovos-core`. Each stage is given an
-utterance and returns an `IntentHandlerMatch` (or `None`) indicating whether and how the
-utterance should be handled.
+A pipeline plugin matches an utterance to a handler. `ovos-core` asks the pipeline plugins in the order that its configuration gives. This page is for the author of such a plugin. The group is `opm.pipeline`.
 
----
-
-## `IntentHandlerMatch` dataclass
-
-```python
-from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `match_type` | `str` | Name of the service/handler that matched (e.g. `"padatious:intent"`). |
-| `match_data` | `Optional[dict]` | Extracted entities or intent-specific data. |
-| `skill_id` | `Optional[str]` | ID of the skill that owns the handler. |
-| `utterance` | `Optional[str]` | Original utterance that triggered the match. |
-| `updated_session` | `Optional[Session]` | Modified session state (if the plugin changes session). |
-| `lang` | `Optional[str]` | BCP-47 tag of the utterance that produced the match. The pipeline plugin sets it to the language that the match was performed in (OVOS-PIPELINE-1 §4.1). `None` when the plugin did not set it. |
-
----
-
-## `PipelinePlugin` base class
+## Write a plugin
 
 ```python
-from ovos_plugin_manager.templates.pipeline import PipelinePlugin
+from ovos_plugin_manager.templates.pipeline import IntentHandlerMatch, PipelinePlugin
+
+
+class Ping(PipelinePlugin):
+
+    def match(self, utterances, lang, message):
+        if "ping" in utterances:
+            return IntentHandlerMatch(match_type="my-skill:ping", match_data={},
+                                      skill_id="my-skill", utterance="ping",
+                                      lang=lang)
+        return None
 ```
 
-### Constructor
-
-```python
-PipelinePlugin(
-    bus: Optional[Union[MessageBusClient, FakeBus]] = None,
-    config: Optional[dict] = None,
-)
+```toml
+[project.entry-points."opm.pipeline"]
+my-ping-pipeline = "my_package:Ping"
 ```
 
-### Abstract method (must implement)
+`match` returns an `IntentHandlerMatch` or `None`.
 
-#### `match(utterances: List[str], lang: str, message: Message) -> Optional[IntentHandlerMatch]`
+<!-- check: dataclass templates/pipeline.py:IntentHandlerMatch -->
 
-Attempt to match `utterances` against this plugin's knowledge. Return an
-`IntentHandlerMatch` on success, `None` otherwise.
+| Field of `IntentHandlerMatch` | Content |
+| :--- | :--- |
+| `match_type` | the message type of the handler |
+| `match_data` | the data of the match, for example slot values |
+| `skill_id` | the skill that owns the handler |
+| `utterance` | the utterance that matched |
+| `updated_session` | a changed session, when the plugin changes it |
+| `lang` | the language of the match |
 
----
+## Confidence levels
 
-## `ConfidenceMatcherPipeline` base class
+A plugin with three confidence levels extends `ConfidenceMatcherPipeline` and implements the three methods. Its `match` asks them in this order.
 
-```python
-from ovos_plugin_manager.templates.pipeline import ConfidenceMatcherPipeline
-```
+<!-- check: methods templates/pipeline.py:ConfidenceMatcherPipeline -->
 
-Extends `PipelinePlugin`. For plugins that score utterances with confidence values
-without directly triggering handlers. Used by stages like adapt, padatious, etc.
+| Method | Level |
+| :--- | :--- |
+| `match_high(utterances, lang, message)` | high |
+| `match_medium(utterances, lang, message)` | medium |
+| `match_low(utterances, lang, message)` | low |
 
----
+The configuration of `ovos-core` names each level as `<entry point name>-high`, `-medium` or `-low`. A plugin without levels has the entry point name alone.
 
-## Configuration
+## Factory
 
-Pipeline plugins are configured under `ovos.conf`:
+<!-- check: source pipeline.py -->
+
+| `OVOSPipelineFactory` method | Result |
+| :--- | :--- |
+| `get_installed_pipeline_ids` | the entry point names |
+| `get_installed_pipeline_matcher_ids` | the names with their confidence levels |
+| `load_plugin` | one plugin, built with a bus and its settings |
+
+`load_plugin(pipe_id, bus=None, config=None)` reads the settings from `intents` > `<pipe_id>` when `config` is empty. It raises `ValueError` for an unknown name. A plugin without a bus gets a `FakeBus`.
 
 ```json
 {
   "intents": {
-    "pipeline": [
-      "converse",
-      "padatious_high",
-      "adapt",
-      "common_qa",
-      "fallback_high",
-      "fallback_low"
-    ]
+    "my-ping-pipeline": {"some_key": 1}
   }
 }
 ```
 
-Each name in the list must correspond to a plugin registered under `opm.pipeline`.
+---
+[← Transformers](transformers.md) · [Home](../index.md) · [Next →](agents.md)

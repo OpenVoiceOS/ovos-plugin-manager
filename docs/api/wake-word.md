@@ -1,164 +1,74 @@
-# Wake Word / Hotword
+# Wake words
 
-Entry point group: **`opm.wake_word`**
-Config entry point group: **`opm.wake_word.config`**
-Verifier entry point group: **`opm.wake_word.verifier`**
-Template: `ovos_plugin_manager.templates.hotwords`
-Factory: `ovos_plugin_manager.wakewords.OVOSWakeWordFactory`
+<!-- agent-hint
+covers: the wake word factory, the helpers, the HotWordEngine and HotWordVerifier template classes and the hotwords section
+source: ovos_plugin_manager/wakewords.py, ovos_plugin_manager/templates/hotwords.py
+generated: no
+verify: python3 docs/check_examples.py
+see: ../configuration.md, vad.md
+-->
 
----
+A wake word plugin listens to the audio stream and says when the user said a phrase. The group is `opm.wake_word`, the settings group is `opm.wake_word.config` and the group of verifiers is `opm.wake_word.verifier`.
 
-## Module-level helpers (`ovos_plugin_manager.wakewords`)
-
-### `find_wake_word_plugins() -> dict`
-
-Return `{entry_point_name: class}` for all installed wake word plugins.
-
-### `load_wake_word_plugin(module_name: str) -> Type[HotWordEngine]`
-
-Return the uninstantiated class for the named plugin.
-
-### `find_wake_word_verifier_plugins() -> dict`
-
-Return all installed wake word verifier plugins.
-
-### `load_wake_word_verifier_plugin(module_name: str) -> Type[HotWordVerifier]`
-
-Return the uninstantiated verifier class.
-
-### `get_ww_configs() -> dict`
-
-Return `{plugin_name: [config_dicts]}` for all installed wake word plugins.
-
-### `get_ww_module_configs(module_name: str) -> dict`
-
-Return configurations for a single plugin.
-
-### `get_ww_lang_configs(lang: str, include_dialects: bool = False) -> dict`
-
-Return `{plugin_name: [configs]}` for all plugins that support `lang`.
-
-### `get_ww_supported_langs() -> dict`
-
-Return `{lang: [plugin_names]}`.
-
-### `get_hotwords_config(config: dict = None) -> dict`
-
-Return the `hotwords` section of the global config (or `config` if provided).
-
-### `get_ww_id(plugin_name: str, ww_name: str, ww_config: dict) -> str`
-
-Return a stable unique identifier for a specific wake word configuration.
-
----
-
-## `OVOSWakeWordFactory`
+## Build a wake word
 
 ```python
 from ovos_plugin_manager.wakewords import OVOSWakeWordFactory
-```
 
-### `OVOSWakeWordFactory.get_class(hotword: str, config: Optional[dict] = None) -> type`
-
-Return the plugin class configured for `hotword`. Falls back to base `HotWordEngine` if
-the hotword is not found in config.
-
-### `OVOSWakeWordFactory.load_module(module: str, hotword: str, hotword_config: dict) -> HotWordEngine`
-
-Instantiate and return a `HotWordEngine` for `hotword` using `module`.
-
-### `OVOSWakeWordFactory.create_hotword(hotword: str = "hey mycroft", config: Optional[dict] = None) -> HotWordEngine`
-
-High-level method: look up `hotword` in config, load its module, return an initialized
-engine. On failure, attempts the `fallback_ww` configured for the hotword.
-
----
-
-## `HotWordEngine` base class
-
-```python
-from ovos_plugin_manager.templates.hotwords import HotWordEngine
-```
-
-### Constructor
-
-```python
-HotWordEngine(key_phrase: str, config: Optional[Dict[str, Any]] = None)
-```
-
-| Attribute | Type | Description |
-|---|---|---|
-| `key_phrase` | `str` | Lower-cased string representation of the wake word. |
-| `config` | `dict` | Plugin config from `Configuration()['hotwords'][key_phrase]`. |
-
-### Abstract methods (must implement)
-
-#### `update(chunk: bytes)`
-
-Feed a raw audio chunk to the engine. The engine should update its internal detection state.
-
-#### `found_wake_word() -> bool`
-
-Return `True` if the wake word has been detected. Should reset internal state after detection.
-
-### Provided methods (may override)
-
-#### `reset()`
-
-Reset the engine state in preparation for a new detection cycle.
-
-#### `stop() / shutdown()`
-
-Release model resources and shut down the engine.
-
-#### `runtime_requirements` (classproperty)
-
-Defaults to fully offline (`internet_before_load=False`, etc.).
-
----
-
-## `HotWordVerifier` base class
-
-```python
-from ovos_plugin_manager.templates.hotwords import HotWordVerifier
-```
-
-Verifier plugins are called after a wake word is detected to filter false positives.
-
-### Constructor
-
-```python
-HotWordVerifier(config: Optional[Dict[str, Any]] = None)
-```
-
-### Abstract method
-
-#### `verify(chunk: bytes) -> bool`
-
-Return `True` if the audio chunk contains a genuine wake word activation.
-
----
-
-## Configuration
-
-Wake word configuration lives under the `hotwords` key:
-
-```json
-{
-  "hotwords": {
-    "hey mycroft": {
-      "module": "ovos-ww-plugin-openwakeword",
-      "model": "hey_mycroft",
-      "listen": true,
-      "fallback_ww": "hey_mycroft_precise"
-    },
-    "hey_mycroft_precise": {
-      "module": "ovos-ww-plugin-precise-lite",
-      "model_file": "hey-mycroft.tflite"
+config = {
+    "hotwords": {
+        "hey mycroft": {
+            "module": "my-wake-word",
+            "fallback_ww": "hey mycroft spare"
+        },
+        "hey mycroft spare": {"module": "my-other-wake-word"}
     }
-  }
 }
+engine = OVOSWakeWordFactory.create_hotword("hey mycroft", config)
 ```
 
-Unlike STT/TTS, the `hotwords` section is keyed by wake word name rather than module
-name, and each entry includes a `module` key identifying the plugin.
+The `hotwords` section has one entry for each phrase, not for each plugin. Each entry needs a `module`. When the phrase is not in the section, the factory tries it with `_` in place of each space, and then raises `ValueError`. When a plugin fails, the factory loads the entry that `fallback_ww` names.
+
+## HotWordEngine
+
+The plugin extends `ovos_plugin_manager.templates.hotwords.HotWordEngine`. The factory calls the class with the phrase and its entry. Without an entry, the constructor reads it from the `hotwords` section of the configuration.
+
+<!-- check: methods templates/hotwords.py:HotWordEngine -->
+
+| Member | Use |
+| :--- | :--- |
+| `update(chunk)` | give a chunk of raw audio to the engine |
+| `found_wake_word()` | return `True` after a detection |
+| `reset()` | clear the state for the next detection |
+| `stop()` | stop the engine |
+| `shutdown()` | release the engine |
+| `runtime_requirements` | offline |
+
+The plugin implements `update` and `found_wake_word`.
+
+## Verifiers
+
+A verifier checks the audio of a detection and rejects a false one. It extends `HotWordVerifier(config=None)` and implements `verify(chunk)`, which returns `True` for a real detection. `find_wake_word_verifier_plugins` and `load_wake_word_verifier_plugin` load verifiers. This package does not call them. The listener does.
+
+## Helpers
+
+<!-- check: functions wakewords.py -->
+
+| Function | Result |
+| :--- | :--- |
+| `find_wake_word_plugins()` | name to class of each installed plugin |
+| `load_wake_word_plugin(module_name)` | one class, or `None` |
+| `find_wake_word_verifier_plugins()` | name to class of each verifier |
+| `load_wake_word_verifier_plugin(module_name)` | one verifier class, or `None` |
+| `get_ww_configs()` | plugin name to its settings |
+| `get_ww_module_configs(module_name)` | the settings of one plugin |
+| `get_ww_lang_configs(lang, include_dialects=False)` | plugin name to the settings for `lang` |
+| `get_ww_supported_langs()` | language to plugin names |
+| `get_hotwords_config(config=None)` | the `hotwords` section |
+| `get_ww_id(plugin_name, ww_name, ww_config)` | `<plugin>_<phrase>_<hash of the settings>` |
+| `get_wws(scan=False)` | read the files under the XDG data folder `OPM/ww_configs/<lang>/` |
+
+`scan_wws()` is not written and raises `NotImplementedError`. `get_wws(scan=True)` logs a warning, skips the scan and reads the files that exist.
+
+---
+[← Text to speech](tts.md) · [Home](../index.md) · [Next →](vad.md)

@@ -1,60 +1,37 @@
-# Pre-release quirks
+# Prerelease quirks
 
-Behavior changes since the last stable release, newest first. This file is
-reset at each stable release; entries that remove or deprecate behavior
-become the deprecation ledger for the next semver cycle.
+<!-- agent-hint
+covers: the behaviours of a dev alpha that differ from the last stable release, and what to do about each one
+source: ovos_plugin_manager/utils/__init__.py:PluginTypes, ovos_plugin_manager/templates/media.py, ovos_plugin_manager/templates/phal.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: index.md
+-->
 
-## 2.11.4a2
+This page lists the behaviours of a `dev` alpha that differ from the last stable release. Read it before you report a bug on an alpha. `CHANGELOG.md` lists each change by version.
 
-- `PHALPlugin.shutdown()` now removes exactly the `(topic, handler)` pairs
-  the instance registered, tracked in a list appended to by every call
-  through a new `_on()` wrapper used in `register_core_events()` and
-  `register_enclosure_namespace()`. Previously `shutdown()` called
-  `bus.remove(topic, <handler>)` with a hardcoded handler that in several
-  cases (`enclosure.mouth.talk`, `.think`, `.listen`, `.smile`, `.viseme`,
-  and `enclosure.eyes.level`, whose removal used the wrong topic name
-  `enclosure.eyes.brightness`) did not match the callable actually passed to
-  `bus.on()`, and `recognizer_loop:audio_output_end` was never removed at
-  all. Since bus listener removal is an identity check, those handlers kept
-  firing after a plugin was shut down or reloaded. A shut-down `PHALPlugin`
-  now stops reacting to every event it registered for.
+## Plugin types
 
-## 2.11.2a2
+- The agent engine types, other than `opm.agents.memory` and `opm.agents.multimodal_adapter`, are in alphas only.
+- `opm.agents.toolbox`, `opm.control_panel.page`, `opm.gui_adapter`, `opm.media.provider`, `opm.transformer.typed_slots` and `opm.vc` are in alphas only.
+- The runners of `ovos_plugin_manager.transformer_services` are in alphas only.
+- The `media` extra is in alphas only.
 
-- Plugin entry-point discovery now imports `entry_points` from the standard
-  library `importlib.metadata` unconditionally. The `importlib_metadata`
-  backport and the `pkg_resources` fallback (deprecated by setuptools) are
-  gone; `requires-python` is already `>=3.10`, where the stdlib module has
-  always supported the `group=` keyword used here, so behavior is unchanged.
+## Media backends
 
-## 2.11.1a5
+A backend implements `_stop`, and the template owns `stop`. It reports each `PlaybackEvent` with `report`. A backend that was written for the stable release implements `stop`. See [media backends](api/media-backend.md).
 
-- `ChatEngine`'s built-in `stream_tokens`, `stream_sentences`, and
-  `MultimodalChatEngine.stream_chat` now call a subclass's `continue_chat`
-  override by keyword instead of positionally. A subclass that names or
-  orders its `continue_chat` parameters differently from the base signature
-  was previously fed silently wrong values by these wrappers; it now gets
-  the correctly named argument regardless of declaration order.
-- `ChatEngine.__init_subclass__` inspects a subclass's own `continue_chat`
-  override at class-definition time and logs one `LOG.warning`, naming the
-  class, if the override accepts neither a `tools` parameter nor `**kwargs`.
-  The warning never raises, so a non-conforming plugin still loads; it will
-  simply never receive tool definitions and silently ignore requests that
-  require tool calling.
+## PHAL plugins
 
-## 2.11.1a3
+`PHALPlugin.shutdown` removes each subscription that the base class made. A plugin removes the subscriptions that it made itself. The stable release leaves some subscriptions of the base class, for example the one of `enclosure.eyes.level`.
 
-- `UtteranceTransformersService.transform` and `MetadataTransformersService.transform`
-  no longer merge a transformer's returned context into itself. In-place
-  transformers commonly return the same context object they were handed;
-  merging that object into itself recursively walked identical nested
-  mappings until `RecursionError`. The merge is now skipped whenever the
-  returned object is the same object the transformer received, so caller
-  context identity is preserved, including an empty dict passed in by the
-  caller. A transformer that returns a distinct delta or replacement dict
-  still gets merged as before.
-- Debug logging in the transformer runners is gated behind a check of the
-  active log level and uses lazy `%s` formatting, avoiding the cost of
-  building a debug string when debug logging is disabled. The logged
-  context is also redacted: the `session` key is stripped before logging
-  because a serialized session can carry credentials.
+## Old entry point groups
+
+The discovery functions find a VAD plugin that is published under `ovos.plugin.VAD`.
+
+## Deprecations
+
+The solver classes and the coreference, installation, plugin entry and hardware modules log a deprecation warning. See [deprecated parts](deprecated.md).
+
+---
+[← Deprecated parts](deprecated.md) · [Home](index.md)

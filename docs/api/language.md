@@ -1,97 +1,75 @@
-# Language Plugins — Translation & Detection
+# Language detection and translation
 
-**Translation entry point:** `opm.lang.translate`
-**Detection entry point:** `opm.lang.detect`
-**Template:** `ovos_plugin_manager.templates.language`
-**Factory:** `ovos_plugin_manager.language`
+<!-- agent-hint
+covers: the two language factories, the LanguageDetector and LanguageTranslator template classes and the language section
+source: ovos_plugin_manager/language.py, ovos_plugin_manager/templates/language.py
+generated: no
+verify: python3 docs/check_examples.py
+see: ../configuration.md, stt.md
+-->
 
----
+A detection plugin names the language of a text. A translation plugin turns a text into another language. The groups are `opm.lang.detect` and `opm.lang.translate`, and each has a `.config` settings group.
 
-## `LanguageTranslator` base class
-
-```python
-from ovos_plugin_manager.templates.language import LanguageTranslator
-```
-
-### Constructor
+## Detect and translate
 
 ```python
-LanguageTranslator(
-    internal_language: Optional[str] = None,
-    config: Optional[dict] = None,
-)
-```
-
-| Attribute | Description |
-|---|---|
-| `default_language` | The translator's primary working language (BCP-47). |
-| `config` | Plugin-specific config. |
-
-### Abstract method (must implement)
-
-#### `translate(text: str, target: Optional[str] = None, source: Optional[str] = None) -> str`
-
-Translate `text` from `source` language to `target` language. Both default to
-`self.default_language` if omitted.
-
-### Provided methods
-
-#### `detect(text: str) -> str`
-
-Detect the language of `text`. Default implementation raises `NotImplementedError`.
-
----
-
-## `LanguageDetector` base class
-
-```python
-from ovos_plugin_manager.templates.language import LanguageDetector
-```
-
-### Abstract method (must implement)
-
-#### `detect(text: str) -> str`
-
-Return the BCP-47 language code detected in `text`.
-
-#### `detect_proba(text: str) -> dict`
-
-Return `{lang: probability}` for all detected languages.
-
----
-
-## Factory classes (`ovos_plugin_manager.language`)
-
-### `OVOSLangTranslationFactory`
-
-```python
-from ovos_plugin_manager.language import OVOSLangTranslationFactory
-
-translator = OVOSLangTranslationFactory.create()
-translated = translator.translate("Hallo Welt", target="en", source="de")
-```
-
-### `OVOSLangDetectionFactory`
-
-```python
-from ovos_plugin_manager.language import OVOSLangDetectionFactory
+from ovos_plugin_manager.language import OVOSLangDetectionFactory, OVOSLangTranslationFactory
 
 detector = OVOSLangDetectionFactory.create()
-lang = detector.detect("Hello world")  # "en"
+translator = OVOSLangTranslationFactory.create()
+
+lang = detector.detect("bom dia")
+text = translator.translate("bom dia", target="en", source=lang)
 ```
-
----
-
-## Configuration
 
 ```json
 {
   "language": {
-    "detection_module": "ovos-lang-detect-plugin-fastlangid",
-    "translation_module": "ovos-translate-plugin-nllb",
-    "ovos-translate-plugin-nllb": {
-      "model": "facebook/nllb-200-distilled-600M"
-    }
+    "detection_module": "my-detector",
+    "translation_module": "my-translator",
+    "my-translator": {"fallback_module": "my-other-translator"}
   }
 }
 ```
+
+The detection factory reads `detection_module`, or `module`. The translation factory reads `translation_module`, or `module`. Without a name it raises `ValueError`. A plugin that fails can name a `fallback_module`.
+
+## LanguageDetector
+
+<!-- check: methods templates/language.py:LanguageDetector -->
+
+| Member | Use |
+| :--- | :--- |
+| `detect(text)` | return the language tag of the text. The plugin implements it |
+| `detect_probs(text)` | return tag to probability. The plugin implements it |
+| `available_languages` | the tags that the plugin detects |
+| `runtime_requirements` | offline |
+
+The constructor is `LanguageDetector(config=None)`.
+
+## LanguageTranslator
+
+<!-- check: methods templates/language.py:LanguageTranslator -->
+
+| Member | Use |
+| :--- | :--- |
+| `translate(text, target=None, source=None)` | return the translation. The plugin implements it |
+| `translate_dict(data, lang_tgt, lang_src='en')` | translate each string value of a dictionary, in place |
+| `translate_list(data, lang_tgt, lang_src='en')` | translate each string of a list, in place |
+| `available_languages` | the tags that the plugin translates between |
+| `supported_translations(source_lang)` | the targets for one source language. The plugin implements it |
+| `runtime_requirements` | offline |
+
+## Helpers
+
+<!-- check: functions language.py -->
+
+| Function | Result |
+| :--- | :--- |
+| `find_lang_detect_plugins()` | name to class of each detection plugin |
+| `load_lang_detect_plugin(module_name)` | one detection class, or `None` |
+| `find_tx_plugins()` | name to class of each translation plugin |
+| `load_tx_plugin(module_name)` | one translation class, or `None` |
+
+---
+[← Microphone](microphone.md) · [Home](../index.md) · [Next →](../voice-clone.md)

@@ -1,182 +1,87 @@
-# STT — Speech-to-Text
+# Speech to text
 
-Entry point group: **`opm.stt`**
-Config entry point group: **`opm.stt.config`**
-Template: `ovos_plugin_manager.templates.stt`
-Factory: `ovos_plugin_manager.stt.OVOSSTTFactory`
+<!-- agent-hint
+covers: the STT factory, the helper functions and the STT and StreamingSTT template classes
+source: ovos_plugin_manager/stt.py, ovos_plugin_manager/templates/stt.py
+generated: no
+verify: python3 docs/check_examples.py
+see: ../configuration.md, ../writing-plugins.md
+-->
 
----
+A speech to text (STT) plugin turns audio into a transcription. This page is for the program that loads an STT plugin and for the author of one. The group is `opm.stt`, and the settings group is `opm.stt.config`.
 
-## Module-level helpers (`ovos_plugin_manager.stt`)
-
-### `find_stt_plugins() -> dict`
-
-Return a dict of `{entry_point_name: class}` for all installed STT plugins.
-
-### `load_stt_plugin(module_name: str) -> Type[STT]`
-
-Return the uninstantiated class for the named plugin.
-
-### `get_stt_configs() -> dict`
-
-Return `{plugin_name: {lang: [config_dicts]}}` for all installed STT plugins.
-
-### `get_stt_module_configs(module_name: str) -> dict`
-
-Return `{lang: [config_dicts]}` for a single plugin, sorted by priority.
-
-### `get_stt_lang_configs(lang: str, include_dialects: bool = False) -> dict`
-
-Return `{plugin_name: [sorted_configs]}` for all plugins that support `lang`.
-
-### `get_stt_supported_langs() -> dict`
-
-Return `{lang: [plugin_names]}` for all installed STT plugins.
-
-### `get_stt_config(config: dict = None, module: str = None) -> dict`
-
-Resolve merged STT config for the given module from the global configuration.
-Equivalent to `get_plugin_config(config, "stt", module)`.
-Raises `AssertionError` if `lang` is not present in the resolved config.
-
----
-
-## `OVOSSTTFactory`
+## Build an engine
 
 ```python
 from ovos_plugin_manager.stt import OVOSSTTFactory
+
+stt = OVOSSTTFactory.create()  # reads the `stt` section
 ```
-
-### `OVOSSTTFactory.get_class(config=None) -> Type[STT]`
-
-Return the STT class specified by `config['module']`.
-
-### `OVOSSTTFactory.create(config=None) -> STT`
-
-Instantiate and return an STT engine based on `config` (or the global config).
-Raises on failure with a descriptive log.
-
----
-
-## `STT` base class
-
-```python
-from ovos_plugin_manager.templates.stt import STT
-```
-
-### Constructor
-
-```python
-STT(config: Optional[dict] = None)
-```
-
-| Attribute | Type | Description |
-|---|---|---|
-| `config` | `dict` | Plugin-specific configuration dict. |
-| `can_stream` | `bool` | `True` if this plugin supports streaming (set by `StreamingSTT`). |
-| `lang` | `str` | Active language (BCP-47). Reads from config, then from the current Session. |
-
-### Abstract methods (must implement)
-
-#### `execute(audio: AudioData, language: Optional[str] = None) -> str`
-
-Transcribe `audio` and return the best single transcription string.
-
-#### `available_languages: Set[str]` (classproperty)
-
-Return the set of BCP-47 language codes supported by this plugin.
-
-### Provided methods (may override)
-
-#### `transcribe(audio: AudioData, lang: Optional[str] = None) -> List[Tuple[str, float]]`
-
-Return a list of `(transcription, confidence)` pairs. The default implementation wraps
-`execute` and returns `[(text, 1.0)]`.
-
-If `lang="auto"`, language detection is attempted via the bound `AudioLanguageDetector`
-before calling `execute`.
-
-#### `detect_language(audio, valid_langs=None) -> Tuple[str, float]`
-
-Run language detection using the bound `AudioLanguageDetector`. Requires `bind()` to have
-been called first. Raises `NotImplementedError` if no detector is bound.
-
-#### `bind(detector: AudioLanguageDetector)`
-
-Attach an `AudioLanguageDetector` for use in `detect_language` / auto-lang `transcribe`.
-
-#### `runtime_requirements` (classproperty) -> `RuntimeRequirements`
-
-Override to declare connectivity needs. Defaults to `RuntimeRequirements()` (internet not
-required).
-
----
-
-## `StreamingSTT` base class
-
-Extends `STT`. Use when audio is fed incrementally as it arrives.
-
-```python
-from ovos_plugin_manager.templates.stt import StreamingSTT, StreamThread
-```
-
-### Constructor
-
-```python
-StreamingSTT(config: Optional[dict] = None)
-```
-
-Sets `can_stream = True` and creates `transcript_ready: Event`.
-
-### Methods
-
-#### `stream_start(language: Optional[str] = None)`
-
-Start a new streaming session. Stops any existing stream, creates a new `Queue` and
-`StreamThread`, and starts the thread.
-
-#### `stream_data(data: bytes)`
-
-Feed a raw audio chunk to the active stream thread's queue.
-
-#### `stream_stop() -> Optional[str]`
-
-Signal end-of-stream, wait for the thread to finish, and return the final transcription.
-
-#### `create_streaming_thread() -> StreamThread` (abstract)
-
-Return a new `StreamThread` instance. Implementations must create a thread that reads
-from `self.queue` and stores its result in `self.stream.text`.
-
----
-
-## `StreamThread` base class
-
-```python
-from ovos_plugin_manager.templates.stt import StreamThread
-```
-
-ABC for the worker thread used with `StreamingSTT`. Subclass and implement
-`handle_audio_stream`.
-
-### `handle_audio_stream(audio: Generator, language: str)` (abstract)
-
-Process the audio stream and store the final transcription in `self.text`.
-
----
-
-## Configuration
-
-STT config is read from `ovos.conf` under the `stt` key:
 
 ```json
 {
   "stt": {
-    "module": "ovos-stt-plugin-whisper",
+    "module": "my-stt",
     "lang": "en-US",
-    "ovos-stt-plugin-whisper": {
-      "model": "base"
-    }
+    "my-stt": {"model": "base"}
   }
 }
 ```
+
+`create` logs a failure and raises the error. `get_class` returns the class without building it.
+
+## STT
+
+The plugin extends `ovos_plugin_manager.templates.stt.STT`.
+
+<!-- check: methods templates/stt.py:STT -->
+
+| Member | Use |
+| :--- | :--- |
+| `execute(audio, language=None)` | abstract. Return the best transcription of the audio |
+| `available_languages` | abstract class property. The BCP-47 tags that the engine supports |
+| `transcribe(audio, lang=None)` | return `[(text, 1.0)]` from `execute` |
+| `bind(detector)` | attach a language detector for `lang="auto"` |
+| `detect_language(audio, valid_langs=None)` | run the bound detector. Without one, raise `NotImplementedError` |
+| `lang` | the `lang` of the plugin settings, or the language of the session |
+| `runtime_requirements` | the connectivity that the plugin needs |
+
+With `lang="auto"`, `transcribe` uses the bound detector. When detection fails, it uses `self.lang`.
+
+The `audio` argument is an [`AudioData`](../../ovos_plugin_manager/utils/audio.py) object.
+
+## StreamingSTT
+
+`StreamingSTT` takes audio while the user speaks. The plugin implements `create_streaming_thread`, which returns a `StreamThread`.
+
+<!-- check: methods templates/stt.py:StreamingSTT -->
+
+| Member | Use |
+| :--- | :--- |
+| `stream_start(language=None)` | stop the active stream and start one |
+| `stream_data(data)` | queue a chunk of raw audio |
+| `stream_stop()` | end the stream and return the final text, or `None` without a stream |
+| `create_streaming_thread()` | abstract. Return the worker thread |
+| `execute(audio=None, language=None)` | the same as `stream_stop`. The arguments have no effect |
+| `transcribe(audio=None, lang=None)` | return `[(text, 1.0)]` of the active stream |
+
+The `StreamThread` subclass implements `handle_audio_stream(audio, language)`. It reads chunks from the generator `audio` and stores the transcription in `self.text`.
+
+## Helpers
+
+<!-- check: functions stt.py -->
+
+| Function | Result |
+| :--- | :--- |
+| `find_stt_plugins()` | name to class of each installed plugin |
+| `load_stt_plugin(module_name)` | one class, or `None` |
+| `get_stt_configs()` | plugin name to its settings |
+| `get_stt_module_configs(module_name)` | the settings of one plugin, each list in ascending priority |
+| `get_stt_lang_configs(lang, include_dialects=False)` | plugin name to the settings for `lang`, in ascending priority |
+| `get_stt_supported_langs()` | language to plugin names |
+| `get_stt_config(config=None, module=None)` | the merged settings that the factory uses |
+
+`get_stt_config` raises `ValueError` when the result has no `lang`.
+
+---
+[← Writing a plugin](../writing-plugins.md) · [Home](../index.md) · [Next →](tts.md)

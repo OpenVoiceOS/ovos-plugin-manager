@@ -1,252 +1,114 @@
-# TTS — Text-to-Speech
+# Text to speech
 
-Entry point group: **`opm.tts`**
-Config entry point group: **`opm.tts.config`**
-Template: `ovos_plugin_manager.templates.tts`
-Factory: `ovos_plugin_manager.tts.OVOSTTSFactory`
+<!-- agent-hint
+covers: the TTS factory, the voice helpers and the TTS, StreamingTTS and ConcatTTS template classes
+source: ovos_plugin_manager/tts.py, ovos_plugin_manager/templates/tts.py, ovos_plugin_manager/utils/tts_cache.py
+generated: no
+verify: python3 docs/check_examples.py
+see: ../configuration.md, ../writing-plugins.md
+-->
 
----
+A text to speech (TTS) plugin turns a sentence into an audio file. This page is for the program that loads a TTS plugin and for the author of one. The group is `opm.tts`, and the settings group is `opm.tts.config`.
 
-## Module-level helpers (`ovos_plugin_manager.tts`)
-
-### `find_tts_plugins() -> dict`
-
-Return `{entry_point_name: class}` for all installed TTS plugins.
-
-### `load_tts_plugin(module_name: str) -> Type[TTS]`
-
-Return the uninstantiated class for the named plugin.
-
-### `get_tts_configs() -> dict`
-
-Return `{plugin_name: {lang: [config_dicts]}}` for all installed TTS plugins.
-
-### `get_tts_module_configs(module_name: str) -> dict`
-
-Return `{lang: [config_dicts]}` for a single plugin, sorted by priority.
-
-### `get_tts_lang_configs(lang: str, include_dialects: bool = False) -> dict`
-
-Return `{plugin_name: [sorted_configs]}` for all plugins that support `lang`.
-
-### `get_tts_supported_langs() -> dict`
-
-Return `{lang: [plugin_names]}` for all installed TTS plugins.
-
-### `get_tts_config(config: dict = None, module: str = None) -> dict`
-
-Resolve merged TTS config for the given module from the global configuration.
-
-### `get_voice_id(plugin_name: str, lang: str, tts_config: dict) -> str`
-
-Return a stable unique identifier for a specific voice configuration, composed of
-`plugin_name`, `lang`, and an MD5 hash of the sorted config dict.
-
-### `scan_voices() -> dict`
-
-Iterate all installed TTS plugins, enumerate their voice configs, and write each to an
-XDG-compliant JSON file under `~/.local/share/OPM/voice_configs/<lang>/`. Returns a dict
-of `{voice_id: config_dict}`.
-
-### `get_voices(scan: bool = False) -> dict`
-
-Return all previously scanned voices from disk. If `scan=True`, re-scans first.
-
----
-
-## `OVOSTTSFactory`
+## Synthesize a sentence
 
 ```python
 from ovos_plugin_manager.tts import OVOSTTSFactory
+
+tts = OVOSTTSFactory.create()  # reads the `tts` section
+audio_file, phonemes = tts.synth("Hello world")
 ```
-
-### `OVOSTTSFactory.get_class(config=None) -> Type[TTS]`
-
-Return the TTS class specified by `config['module']`. Defaults to
-`ovos-tts-plugin-dummy` if no module is configured.
-
-### `OVOSTTSFactory.create(config=None) -> TTS`
-
-Instantiate and return a validated TTS engine. Calls `validator.validate()` before
-returning. Raises `ValueError` if `module` is not set, or `RuntimeError` if the plugin
-name is unknown. Import failures and validator failures are re-raised as their original
-exception types.
-
----
-
-## `TTS` base class
-
-```python
-from ovos_plugin_manager.templates.tts import TTS
-```
-
-### Constructor
-
-```python
-TTS(
-    config: Optional[dict] = None,
-    validator: Optional[TTSValidator] = None,
-    audio_ext: str = "wav",
-    phonetic_spelling: bool = True,
-    ssml_tags: Optional[list] = None,
-)
-```
-
-| Attribute | Type | Description |
-|---|---|---|
-| `config` | `dict` | Plugin-specific config. |
-| `lang` | `str` | Active language (BCP-47). |
-| `voice` | `str` | Active voice name (from `config['voice']`). |
-| `audio_ext` | `str` | Output audio format extension (e.g. `"wav"`, `"mp3"`). |
-| `ssml_tags` | `list` | SSML tags supported by this engine. |
-| `enable_cache` | `bool` | Whether synthesis results are cached on disk. |
-| `spellings` | `dict` | Phonetic spelling overrides loaded from `locale/` dir. |
-| `queue` | `Queue` | Class-level playback queue (shared across instances). |
-| `playback` | `PlaybackThread` | Class-level playback thread (set by `init()`). |
-
-### Abstract methods (must implement)
-
-#### `get_tts(sentence: str, wav_file: str, lang=None, voice=None) -> Tuple[str, Optional[str]]`
-
-Synthesize `sentence` to `wav_file`. Returns `(wav_file_path, phonemes_or_None)`.
-`lang` and `voice` default to `self.lang` and `self.voice`.
-
-#### `available_languages: Set[str]` (classproperty)
-
-Return BCP-47 codes supported by this plugin.
-
-### Provided methods (may override)
-
-#### `preprocess_sentence(sentence: str) -> List[str]`
-
-Tokenize the sentence into chunks suitable for synthesis. Defaults to
-`quebra_frases.sentence_tokenize` when `config['sentence_tokenize']` is `True`.
-
-#### `synth(sentence: str, ctxt: TTSContext = None, **kwargs) -> Tuple[AudioFile, Optional[str]]`
-
-Synthesize one chunk. Checks the disk cache first; falls back to `get_tts`. Result is
-cached if `enable_cache` is `True`.
-
-#### `execute(sentence, ident=None, listen=False, **kwargs)`
-
-Full pipeline: SSML validation → preprocessing → `synth` per chunk → queue for playback.
-Called by `ovos-audio`; not used in standalone / direct `get_tts` usage.
-
-#### `viseme(phonemes: str) -> list`
-
-Convert a phoneme string (`"p:0.1 AH:0.15 ..."`) to a list of
-`(viseme_code, duration)` tuples for mouth animations.
-
-#### `validate_ssml(utterance: str) -> str`
-
-Strip or rewrite SSML tags not supported by this engine. Returns cleaned utterance.
-
-#### `init(bus, playback)`
-
-Connect TTS to `PlaybackThread` from `ovos-audio`. Must be called before `execute`.
-
-#### `stop() / shutdown()`
-
-Stop playback and release resources.
-
----
-
-## `TTSContext`
-
-```python
-from ovos_plugin_manager.templates.tts import TTSContext
-```
-
-Represents the per-request synthesis context (plugin, language, voice, kwargs).
-Manages a per-context disk cache (`TextToSpeechCache`).
-
-### Constructor
-
-```python
-TTSContext(plugin_id: str, lang: str, voice: str, synth_kwargs: dict = None)
-```
-
-### Properties
-
-- `tts_id: str` — unique path-like identifier `plugin_id/voice/lang`
-- `get_cache(audio_ext, cache_config) -> TextToSpeechCache`
-- `get_from_cache(sentence, audio_ext, cache_config) -> Tuple[AudioFile, Optional[phonemes]]`
-
----
-
-## `TTSValidator`
-
-```python
-from ovos_plugin_manager.templates.tts import TTSValidator
-```
-
-Validates a TTS plugin after instantiation. Override in your plugin.
-
-### Methods (all optional to override)
-
-- `validate_dependencies()` — check external deps
-- `validate_lang()` — confirm the configured language is supported
-- `validate_connection()` — check that the backend is reachable
-- `get_tts_class()` — return the associated TTS class (used for type checks)
-
----
-
-## `StreamingTTS`
-
-```python
-from ovos_plugin_manager.templates.tts import StreamingTTS
-```
-
-Extends `TTS`. Use when the backend yields audio chunks as they are generated.
-
-### Abstract method
-
-#### `async stream_tts(sentence: str, **kwargs) -> AsyncIterable[bytes]`
-
-Yield raw audio bytes for `sentence` as they become available.
-
-### Provided methods
-
-#### `async generate_audio(sentence, wav_file, play_streaming=True, listen=False, message=None, plugin_kwargs=None) -> str`
-
-Stream TTS to file and optionally play in real time via `StreamingTTSCallbacks`.
-
-#### `get_tts(sentence, wav_file, **kwargs) -> Tuple[str, None]`
-
-Synchronous wrapper around `generate_audio` for non-streaming usage.
-
----
-
-## `ConcatTTS`
-
-```python
-from ovos_plugin_manager.templates.tts import ConcatTTS
-```
-
-TTS that assembles audio from pre-recorded word/phoneme files using `sox`.
-
-### Abstract method
-
-#### `sentence_to_files(sentence) -> Tuple[List[str], List[str]]`
-
-Return `(list_of_audio_files, list_of_phoneme_strings)` for `sentence`.
-
----
-
-## Configuration
 
 ```json
 {
   "tts": {
-    "module": "ovos-tts-plugin-piper",
-    "ovos-tts-plugin-piper": {
-      "voice": "en_US-amy-medium",
-      "enable_cache": true,
-      "sentence_tokenize": true,
-      "play_args": ["ffplay", "-autoexit", "-nodisp", "-"]
-    }
+    "module": "my-tts",
+    "my-tts": {"voice": "alan", "sentence_tokenize": true}
   }
 }
 ```
 
-For `StreamingTTS`, `play_args` selects the audio player. Use a list of command arguments, or a command string that `shlex.split` can parse. The player reads streamed audio from standard input. An explicit `play_args` argument takes priority over this config value. Without either value, the template chooses the first available player in this order: `ffplay`, `paplay`, then `aplay`. It adds the arguments required by that player and `-` for standard input.
+`create` builds the class, sets its `plugin_id` and runs its validator. It raises `ValueError` without a `module`. It raises `RuntimeError` for a name that is not installed and for a plugin that fails to import. The log holds the import error. It raises the error of the plugin when the constructor or a check fails.
+
+## TTS
+
+The plugin extends `ovos_plugin_manager.templates.tts.TTS`. Its constructor is `TTS(config=None, validator=None, audio_ext='wav', phonetic_spelling=True, ssml_tags=None)`.
+
+<!-- check: methods templates/tts.py:TTS -->
+
+| Member | Use |
+| :--- | :--- |
+| `get_tts(sentence, wav_file, lang=None, voice=None)` | write the audio to `wav_file` and return `(wav_file, phonemes)`. The plugin implements it |
+| `available_languages` | class property. The plugin implements it |
+| `synth(sentence, ctxt=None, **kwargs)` | return `(audio_file, phonemes)`, from the cache or from `get_tts` |
+| `execute(sentence, ident=None, listen=False, **kwargs)` | synthesize and put the audio in the playback queue |
+| `init(bus, playback)` | connect the playback queue. `execute` needs it. It raises `ValueError` without `playback` |
+| `preprocess_sentence(sentence)` | split an utterance into the chunks to synthesize |
+| `validate_ssml(utterance)` | remove the SSML tags that the engine does not support |
+| `viseme(phonemes)` | turn `"phoneme:duration"` pairs into visemes, or `None` |
+| `modify_tag(tag)` | rewrite a supported SSML tag |
+| `stop()` | stop the playback |
+| `shutdown()` | stop the engine |
+
+The playback thread belongs to `ovos-audio`. A program without it calls `synth` or `get_tts`.
+
+## Settings keys
+
+The base class reads these keys of the plugin settings.
+
+<!-- check: settings templates/tts.py utils/tts_cache.py -->
+
+| Key | Default | Effect |
+| :--- | :--- | :--- |
+| `voice` | `"default"` | the voice name |
+| `lang` | the language of the session | the language of the engine |
+| `enable_cache` | `True` | use the file of an earlier request for the same sentence. With `False`, each request synthesizes again, and the files stay in the cache folder |
+| `sentence_tokenize` | off | split an utterance into sentences |
+| `log_timestamps` | `False` | log the time of each synthesis step |
+| `persist_cache` | `False` | keep the cache after a restart |
+| `persist_thresh` | `1` | the number of requests of one sentence at which it persists |
+| `min_free_percent` | `75` | the cleanup removes old files when the free disk is below this percentage and below 50 MB |
+| `preloaded_cache` | a directory in the XDG cache | a directory of ready files |
+
+`synth` does not check the file that `get_tts` writes. See [issue 547](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/547). Two threads that ask for the same sentence can read a file that is not complete. See [issue 551](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/551).
+
+## StreamingTTS
+
+`StreamingTTS` sends the audio while the engine makes it. The plugin implements `stream_tts`, an asynchronous generator of `bytes`.
+
+<!-- check: methods templates/tts.py:StreamingTTS -->
+
+| Member | Use |
+| :--- | :--- |
+| `stream_tts(sentence, **kwargs)` | yield the audio chunks. The plugin implements it |
+| `init(bus=None, playback=None, callbacks=None)` | connect the playback queue and the player |
+| `generate_audio(sentence, wav_file, play_streaming=True, listen=False, message=None, plugin_kwargs=None)` | stream into a file and, if set, into a player |
+| `get_tts(sentence, wav_file, **kwargs)` | run `generate_audio` and return `(wav_file, None)` |
+
+The class streams to the player only when the settings have `enable_streaming`. Else it works as a normal `TTS`. A stream without audio raises no error. See [issue 549](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/549).
+
+`StreamingTTSCallbacks` runs the player and emits the audio messages of the bus. The player command comes from the `play_args` argument, or from the `play_args` settings key. Give a list, or a string that `shlex.split` can parse. Without either, the class takes the first installed player of `ffplay`, `paplay` and `aplay`, and raises `RuntimeError` when none is installed.
+
+## ConcatTTS
+
+`ConcatTTS` joins recorded files with `sox`. The plugin implements `sentence_to_files`, which returns `(files, phonemes)`. The settings keys are `sounds`, `time_step`, `channels` and `rate`.
+
+## Voices
+
+<!-- check: functions tts.py -->
+
+| Function | Result |
+| :--- | :--- |
+| `find_tts_plugins()` | name to class of each installed plugin |
+| `load_tts_plugin(module_name)` | one class, or `None` |
+| `get_tts_configs()` | plugin name to its settings |
+| `get_tts_module_configs(module_name)` | the settings of one plugin, each list in ascending priority |
+| `get_tts_lang_configs(lang, include_dialects=False)` | plugin name to the settings for `lang`, in the order of the plugin |
+| `get_tts_supported_langs()` | language to plugin names |
+| `get_tts_config(config=None, module=None)` | the merged settings that the factory uses |
+| `get_voice_id(plugin_name, lang, tts_config)` | `<plugin>_<lang>_<hash of the settings>` |
+| `scan_voices()` | write one JSON file for each voice under the XDG data folder `OPM/voice_configs/<lang>/` |
+| `get_voices(scan=False)` | read those files. `scan=True` writes them first |
+
+---
+[← Speech to text](stt.md) · [Home](../index.md) · [Next →](wake-word.md)

@@ -1,57 +1,98 @@
-# GUI Adapter Plugins
+# GUI adapters and extensions
 
-**Entry point group:** `opm.gui_adapter`
-**Template:** `ovos_plugin_manager.templates.gui.AbstractGUIPlugin`
+<!-- agent-hint
+covers: the AbstractGUIPlugin and GUIExtension template classes and their factories
+source: ovos_plugin_manager/gui.py, ovos_plugin_manager/templates/gui.py
+generated: no
+verify: python3 docs/check_examples.py
+see: phal.md, control-panel.md
+-->
 
-GUI adapter plugins are the *rendering backends* (Qt, browser, TUI, …) that `ovos-gui`
-loads. Unlike the single `GUIExtension` (one per device), adapters are **additive**: every
-installed adapter is instantiated at once so a device can drive multiple displays
-concurrently. `ovos-gui` dispatches each template event to all of them.
+A GUI adapter plugin draws the pages of the assistant with one technology, for example in a browser or a terminal. `ovos-gui` has no display of its own. It loads each installed adapter and sends each page to all of them. The group is `opm.gui_adapter`.
 
----
+The adapter loader of `ovos-gui` is in prereleases only, so install a prerelease.
 
-## `AbstractGUIPlugin` base class
+```bash
+uv pip install --prerelease=allow ovos-gui
+```
+
+## Write an adapter
 
 ```python
 from ovos_plugin_manager.templates.gui import AbstractGUIPlugin
+
+
+class LogDisplay(AbstractGUIPlugin):
+
+    def handle_show_text(self, skill_id, data, session_id="default"):
+        print(skill_id, data)
 ```
 
-```python
-AbstractGUIPlugin(config: Dict[str, Any], bus: Optional[MessageBusClient] = None)
+```toml
+[project.entry-points."opm.gui_adapter"]
+my-log-display = "my_package:LogDisplay"
 ```
 
-Subclass and override only the handlers you need — every handler defaults to a no-op, so
-partial implementations are valid. Handlers cover the template events (`handle_show_idle`,
-`handle_show_text`, `handle_show_list`, `handle_show_media_player`, `handle_show_weather`,
-…) plus lifecycle hooks (`on_namespace_activated`, `on_namespace_deactivated`, `on_idle`)
-and `on_status_event`. Each handler receives `(skill_id, data, session_id="default")`.
+The constructor is `AbstractGUIPlugin(config, bus=None)`. A plugin overrides only the handlers that it can draw. Each other handler does nothing.
 
-`handle_show_media_player` renders the OCP unified player from the `ocp_*` session keys
-(title/artist/image, `ocp_uri`, `ocp_position`, `ocp_duration`, `ocp_playback_state`,
-`ocp_playlist`, `ocp_search_results`, `ocp_playlist_position`).
+<!-- check: templates templates/gui.py:AbstractGUIPlugin -->
+
+| Template | Handler |
+| :--- | :--- |
+| `"SYSTEM_idle"` | `handle_show_idle` |
+| `"SYSTEM_loading"` | `handle_show_loading` |
+| `"SYSTEM_status"` | `handle_show_status` |
+| `"SYSTEM_error"` | `handle_show_error` |
+| `"SYSTEM_text"` | `handle_show_text` |
+| `"SYSTEM_image"` | `handle_show_image` |
+| `"SYSTEM_animated_image"` | `handle_show_animated_image` |
+| `"SYSTEM_list"` | `handle_show_list` |
+| `"SYSTEM_grid"` | `handle_show_grid` |
+| `"SYSTEM_table"` | `handle_show_table` |
+| `"SYSTEM_html"` | `handle_show_html` |
+| `"SYSTEM_url"` | `handle_show_url` |
+| `"SYSTEM_audio_player"` | `handle_show_audio_player` |
+| `"SYSTEM_video_player"` | `handle_show_video_player` |
+| `"SYSTEM_media_player"` | `handle_show_media_player` |
+| `"SYSTEM_clock"` | `handle_show_clock` |
+| `"SYSTEM_timer"` | `handle_show_timer` |
+| `"SYSTEM_weather"` | `handle_show_weather` |
+| `"SYSTEM_map"` | `handle_show_map` |
+| `"SYSTEM_confirm"` | `handle_show_confirm` |
+| `"SYSTEM_select"` | `handle_show_select` |
+| `"SYSTEM_face"` | `handle_show_face` |
+
+Each handler takes `(skill_id, data, session_id="default")`. `dispatch_template` calls the handler of a template and logs an error of the handler.
+
+<!-- check: methods templates/gui.py:AbstractGUIPlugin -->
+
+| Hook | Called when |
+| :--- | :--- |
+| `on_namespace_activated(skill_id, session_id='default')` | the pages of a skill come to the front |
+| `on_namespace_deactivated(skill_id, session_id='default')` | the pages of a skill close |
+| `on_idle()` | the screen returns to rest |
+| `on_status_event(event_name, data, session_id='default')` | a system event arrives, for example `speak` |
+| `on_session_update(skill_id, data, session_id='default')` | a skill sets page data |
+
+## Load adapters
+
+`OVOSGUIAdapterFactory.create_all(bus=None, config=None)` builds every installed adapter and returns the list. It gives each one `config[<entry point name>]`. It logs an adapter that fails to load and continues. `ovos-gui` passes the `gui` > `adapters` section of the configuration.
+
+```json
+{
+  "gui": {
+    "adapters": {
+      "my-log-display": {"some_key": 1}
+    }
+  }
+}
+```
+
+## GUI extensions
+
+`GUIExtension`, published under `opm.gui`, adds behavior for one platform, such as a home screen. `OVOSGuiFactory.create(config=None, bus=None, gui=None)` builds the one that `gui.module` names. The default is `generic`, the base class. The home screen support of `bind_homescreen` needs `homescreen_supported` in the settings and the module `ovos_gui.homescreen`.
+
+`ovos-gui` 1.3.4 has this module and loads the extension. It needs an `ovos-plugin-manager` below 3.0.0. The `ovos-gui` 1.6 prereleases do not have this module. They load GUI adapters only.
 
 ---
-
-## Discovery / loading helpers
-
-```python
-from ovos_plugin_manager.gui import (
-    find_gui_adapter_plugins,     # {name: class}
-    load_gui_adapter_plugin,      # name -> class
-    OVOSGUIAdapterFactory,        # .create_all(bus, config) -> [AbstractGUIPlugin]
-)
-```
-
-`OVOSGUIAdapterFactory.create_all()` instantiates every installed adapter; a failing
-adapter is logged and skipped (one bad adapter never blocks the others or the GUI
-service), and a headless device with no adapters yields an empty list.
-
----
-
-## Spec conformance
-
-Implements **OVOS-GUI-1**. Defines the `AbstractGUIPlugin` base and the
-`opm.gui_adapter` plugin type (`PluginTypes.GUI_ADAPTER` /
-`PluginConfigTypes.GUI_ADAPTER`) that `ovos-gui` uses to obtain its render backends.
-Adapters are additive and event-driven: the GUI service broadcasts the spec's template
-and status events, and every loaded adapter renders them independently.
+[← PHAL](phal.md) · [Home](../index.md) · [Next →](control-panel.md)

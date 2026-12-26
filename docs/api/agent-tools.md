@@ -1,172 +1,88 @@
-# Agent Tool Plugins
+# Agent tools
 
-**Entry point:** `opm.agents.toolbox`
+<!-- agent-hint
+covers: the ToolBox and AgentTool classes, validation and the tool messages of the bus
+source: ovos_plugin_manager/templates/agent_tools.py, ovos_plugin_manager/persona.py
+generated: no
+verify: python3 docs/check_examples.py
+see: agents.md, ../writing-plugins.md
+-->
 
-Tool plugins extend personas with executable functions. A `ToolBox` groups related tools, handles bus-based discovery, and validates inputs/outputs via Pydantic.
+A tool is a function that an agent can call, with a typed input and output. A `ToolBox` plugin groups tools and answers calls, directly or on the bus. The group is `opm.agents.toolbox`.
 
----
-
-## Core Classes
-
-### `AgentTool` — `ovos_plugin_manager/templates/agent_tools.py`
-
-A dataclass defining a single executable function and its contract.
-
-| Field | Type | Description |
-|---|---|---|
-| `name` | `str` | Unique snake_case identifier used by agents/LLMs to reference the tool. |
-| `description` | `str` | Natural language description; essential for LLM reasoning. |
-| `argument_schema` | `Type[ToolArguments]` | Pydantic model defining required input structure. |
-| `output_schema` | `Type[ToolOutput]` | Pydantic model defining guaranteed output structure. |
-| `tool_call` | `Callable[[ToolArguments], ToolCallReturn]` | Function that executes the tool logic. |
-
-### `ToolArguments` / `ToolOutput`
-
-Base Pydantic models for tool contracts. Subclass these when defining a tool. JSON Schema is generated automatically via `model_json_schema()` for LLM consumption.
-
-### `ToolBox` (ABC) — `ovos_plugin_manager/templates/agent_tools.py`
-
-Abstract base class for tool plugins. Groups related `AgentTool` instances, registers messagebus handlers, and enforces validation.
-
-**Abstract method — must implement:**
+## Write a toolbox
 
 ```python
-def discover_tools(self) -> List[AgentTool]
+from pydantic import Field
+
+from ovos_plugin_manager.templates.agent_tools import (AgentTool, ToolArguments,
+                                                       ToolBox, ToolOutput)
+
+
+class AddArgs(ToolArguments):
+    a: int = Field(..., description="First number.")
+    b: int = Field(..., description="Second number.")
+
+
+class AddOutput(ToolOutput):
+    total: int
+
+
+class Calculator(ToolBox):
+
+    def __init__(self, config=None, bus=None):
+        super().__init__(toolbox_id="my-calculator", config=config, bus=bus)
+
+    def discover_tools(self):
+        return [AgentTool(name="add", description="Add two numbers.",
+                          argument_schema=AddArgs, output_schema=AddOutput,
+                          tool_call=lambda args: AddOutput(total=args.a + args.b))]
 ```
-
-Returns the list of tools provided by this plugin. Called at init and on `refresh_tools()`. Must be idempotent.
-
-**Key methods:**
-
-| Method | Description |
-|---|---|
-| `bind(bus)` | Attach to messagebus; registers discovery and call handlers. |
-| `call_tool(name, tool_kwargs)` | Execute a tool by name with full input/output validation. |
-| `get_tool(name)` | Retrieve an `AgentTool` by name; triggers lazy refresh if not cached. |
-| `refresh_tools()` | Re-run `discover_tools()` and update the internal cache. |
-
-**Property:**
-
-```python
-@property
-def tool_json_list(self) -> List[Dict]
-```
-
-Returns all tools serialized with JSON Schema argument/output schemas — suitable for sending to an LLM's `tools` API parameter.
-
-**OpenAI tools spec:**
-
-```python
-@staticmethod
-def tools_to_openai_spec(tool_json_list: List[Dict]) -> List[Dict]   # neutral converter
-
-@property
-def openai_tools(self) -> List[Dict]                                  # == tools_to_openai_spec(self.tool_json_list)
-
-@staticmethod
-def normalize_tools(tools) -> List[Dict]   # ToolBox(es) and/or dicts -> OpenAI spec list
-```
-
-`normalize_tools` is what `ChatEngine`s call on their `tools` argument: it accepts a
-`ToolBox` (preferred), an OpenAI tool dict, or a list mixing either (or `None`), and
-returns a flat OpenAI spec list — so callers can pass toolbox objects directly.
-
-`tools_to_openai_spec` converts `tool_json_list` entries into the OpenAI
-`tools`/function-calling shape (`{"type": "function", "function": {"name",
-"description", "parameters"}}`, where `parameters` is the tool's
-`argument_schema`). This is the de-facto interchange format across providers
-(OpenAI, Ollama, llama.cpp, vLLM, …); each `ChatEngine` re-maps from it to its own
-provider format. It is a `@staticmethod` so callers can convert schemas merged from
-several toolboxes (as the `ovos-agentic-loop` `NativeToolCallEngine` does); use the
-`openai_tools` property for a single toolbox.
-
----
-
-## Messagebus Interface
-
-Tools expose themselves on the bus automatically when `bind(bus)` is called.
-
-| Message | Direction | Description |
-|---|---|---|
-| `ovos.persona.tools.discover` | → ToolBox | Broadcast discovery request. |
-| `ovos.persona.tools.discover` (response) | ← ToolBox | Returns `{"tools": [...], "toolbox_id": "..."}`. |
-| `ovos.persona.tools.<toolbox_id>.call` | → ToolBox | Call a specific tool with `{"name": "...", "kwargs": {...}}`. |
-| `ovos.persona.tools.<toolbox_id>.call` (response) | ← ToolBox | Returns `{"result": {...}}` or `{"error": "..."}`. |
-
-This allows agent plugins in separate processes (e.g. MCP or UTCP servers) to discover and call tools dynamically without importing the plugin directly.
-
----
-
-## Plugin Registration
-
-Register your `ToolBox` subclass in `pyproject.toml`:
 
 ```toml
 [project.entry-points."opm.agents.toolbox"]
-my_toolbox = "my_package:MyToolBox"
+my-calculator = "my_package:Calculator"
 ```
-
----
-
-## Writing a ToolBox Plugin
 
 ```python
-from ovos_plugin_manager.templates.agent_tools import AgentTool, ToolArguments, ToolBox, ToolOutput
-from pydantic import Field
-from typing import List
-
-
-class WeatherArgs(ToolArguments):
-    location: str = Field(..., description="City name or coordinates.")
-
-
-class WeatherOutput(ToolOutput):
-    temperature_c: float
-    condition: str
-
-
-def fetch_weather(args: WeatherArgs) -> WeatherOutput:
-    # ... call weather API ...
-    return WeatherOutput(temperature_c=21.5, condition="Sunny")
-
-
-class WeatherToolBox(ToolBox):
-    def __init__(self, bus=None):
-        super().__init__(toolbox_id="weather_tools", bus=bus)
-
-    def discover_tools(self) -> List[AgentTool]:
-        return [
-            AgentTool(
-                name="get_weather",
-                description="Get the current weather for a location.",
-                argument_schema=WeatherArgs,
-                output_schema=WeatherOutput,
-                tool_call=fetch_weather,
-            )
-        ]
+result = Calculator().call_tool("add", {"a": 1, "b": 2})
 ```
 
+`find_toolbox_plugins` in `ovos_plugin_manager.persona` returns the installed toolboxes.
+
+## ToolBox
+
+<!-- check: methods templates/agent_tools.py:ToolBox -->
+
+| Member | Use |
+| :--- | :--- |
+| `discover_tools()` | the plugin implements it. Return the `AgentTool` list |
+| `call_tool(name, tool_kwargs)` | check the input, run the tool and check the output |
+| `get_tool(name)` | one tool. It runs discovery again when the name is unknown |
+| `refresh_tools()` | run discovery again |
+| `bind(bus)` | answer the bus messages |
+| `unbind()` | stop answering |
+| `tool_json_list` | name, description and the two JSON schemas of each tool |
+| `openai_tools` | the same tools in the OpenAI form |
+| `tools_to_openai_spec(tool_json_list)` | convert a list of that shape |
+| `normalize_tools(tools)` | convert toolboxes, dictionaries or a list of both into one list |
+
+The constructor runs `discover_tools`. When that fails, the toolbox tries again at the first lookup.
+
+`call_tool` raises `ValueError` for an unknown tool or for an input that does not match the schema. It raises `RuntimeError` when the input is neither a dictionary nor a `ToolArguments` object, when the tool fails or when its output is wrong.
+
+## Bus messages
+
+<!-- check: source templates/agent_tools.py -->
+
+| Message | Data | Answer |
+| :--- | :--- | :--- |
+| `ovos.persona.tools.discover` | none | `tools` and `toolbox_id` |
+| `ovos.persona.tools.call` | `toolbox_id`, `name`, `kwargs` | `result` or `error` |
+
+A toolbox ignores a call with another `toolbox_id`. It also answers `ovos.persona.tools.<toolbox_id>.call`, the form with the identifier in the message type. Each answer is the response message of the request and names the `toolbox_id`.
+
+The `error` text is the class name of the exception and its message. For an error inside a tool, the class name is `RuntimeError`, not the class that the tool raised. See [issue 525](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/525).
+
 ---
-
-## Validation Behaviour
-
-`call_tool()` enforces a strict lifecycle:
-
-1. **Input** — if `tool_kwargs` is a `dict`, validated against `argument_schema` via Pydantic. If already a `ToolArguments` instance, type-checked against the declared schema.
-2. **Execution** — `tool.tool_call(validated_args)` is called.
-3. **Output** — if the result is a `dict`, validated against `output_schema`. If already a `ToolOutput` instance, type-checked.
-
-On failure: `ValueError` for input problems, `RuntimeError` for execution or output problems.
-
-Errors from `discover_tools()` at init are logged at `DEBUG` level and retried lazily on first `get_tool()` call. This supports dynamic discovery plugins (MCP, UTCP) where tools may not be available at startup.
-
----
-
-## Discovery
-
-```python
-from ovos_plugin_manager.persona import find_toolbox_plugins
-
-plugins = find_toolbox_plugins()
-# {"my_toolbox": MyToolBox, ...}
-```
+[← Agent plugins](agents.md) · [Home](../index.md) · [Next →](media-provider.md)
