@@ -87,7 +87,8 @@ class TestG2P(unittest.TestCase):
 
 
 class TestG2PFactory(unittest.TestCase):
-    def test_create_g2p(self):
+    @patch("ovos_plugin_manager.utils.config.Configuration", return_value={"lang": "en-US"})
+    def test_create_g2p(self, _):
         from ovos_plugin_manager.g2p import OVOSG2PFactory
         real_get_class = OVOSG2PFactory.get_class
         mock_class = Mock()
@@ -100,18 +101,20 @@ class TestG2PFactory(unittest.TestCase):
 
         mock_get_class = Mock(side_effect=_copy_args)
         OVOSG2PFactory.get_class = mock_get_class
+        try:
+            OVOSG2PFactory.create(config=_TEST_CONFIG)
+            mock_get_class.assert_called_once()
+            self.assertEqual(call_args, ({**_TEST_CONFIG['g2p']['good'],
+                                          **{"module": "good",
+                                             "lang": "en-US"}},))
+            mock_class.assert_called_once_with({**_TEST_CONFIG['g2p']['good'],
+                                                **{"module": "good",
+                                                   "lang": "en-US"}})
+        finally:
+            OVOSG2PFactory.get_class = real_get_class
 
-        OVOSG2PFactory.create(config=_TEST_CONFIG)
-        mock_get_class.assert_called_once()
-        self.assertEqual(call_args, ({**_TEST_CONFIG['g2p']['good'],
-                                      **{"module": "good",
-                                         "lang": "en-US"}},))
-        mock_class.assert_called_once_with({**_TEST_CONFIG['g2p']['good'],
-                                            **{"module": "good",
-                                               "lang": "en-US"}})
-        OVOSG2PFactory.get_class = real_get_class
-
-    def test_create_fallback(self):
+    @patch("ovos_plugin_manager.utils.config.Configuration", return_value={"lang": "en-US"})
+    def test_create_fallback(self, _):
         from ovos_plugin_manager.g2p import OVOSG2PFactory
         real_get_class = OVOSG2PFactory.get_class
         mock_class = Mock()
@@ -128,12 +131,59 @@ class TestG2PFactory(unittest.TestCase):
 
         mock_get_class = Mock(side_effect=_copy_args)
         OVOSG2PFactory.get_class = mock_get_class
+        try:
+            OVOSG2PFactory.create(config=_FALLBACK_CONFIG)
+            mock_get_class.assert_called()
+            self.assertEqual(call_args[0]["module"], 'good')
+            self.assertEqual(bad_call_args[0]["module"], 'bad')
+            mock_class.assert_called_once_with({**_FALLBACK_CONFIG['g2p']['good'],
+                                                **{"module": "good",
+                                                   "lang": "en-US"}})
+        finally:
+            OVOSG2PFactory.get_class = real_get_class
 
-        OVOSG2PFactory.create(config=_FALLBACK_CONFIG)
-        mock_get_class.assert_called()
-        self.assertEqual(call_args[0]["module"], 'good')
-        self.assertEqual(bad_call_args[0]["module"], 'bad')
-        mock_class.assert_called_once_with({**_FALLBACK_CONFIG['g2p']['good'],
-                                            **{"module": "good",
-                                               "lang": "en-US"}})
-        OVOSG2PFactory.get_class = real_get_class
+
+class TestG2PFallbackChain(unittest.TestCase):
+    """The walk follows the chain, not the configuration keys (T-5111)."""
+
+    CHAIN = {
+        "g2p": {
+            "module": "bad",
+            "bad": {"fallback_module": "good"},
+            # `good` deliberately carries NO configuration block of its own.
+        }
+    }
+    CYCLE = {
+        "g2p": {
+            "module": "bad",
+            "bad": {"fallback_module": "worse"},
+            "worse": {"fallback_module": "bad"},
+        }
+    }
+
+    def _run(self, config):
+        from ovos_plugin_manager.g2p import OVOSG2PFactory
+        real_get_class = OVOSG2PFactory.get_class
+        tried = []
+
+        def _get_class(cfg):
+            tried.append(cfg["module"])
+            if cfg["module"] == "good":
+                return Mock()
+            raise RuntimeError(f"{cfg['module']} is not installed")
+
+        OVOSG2PFactory.get_class = Mock(side_effect=_get_class)
+        try:
+            return OVOSG2PFactory.create(config=deepcopy(config)), tried
+        finally:
+            OVOSG2PFactory.get_class = real_get_class
+
+    def test_follows_a_fallback_with_no_config_block(self):
+        got, tried = self._run(self.CHAIN)
+        self.assertEqual(tried, ["bad", "good"])
+        self.assertIsNotNone(got)
+
+    def test_stops_on_a_cyclic_chain(self):
+        with self.assertRaises(Exception) as ctx:
+            self._run(self.CYCLE)
+        self.assertNotIsInstance(ctx.exception, RecursionError)

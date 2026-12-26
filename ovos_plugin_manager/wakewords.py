@@ -1,7 +1,7 @@
 import json
 import os
 from hashlib import md5
-from typing import Optional, Type
+from typing import Dict, Optional, Type
 
 from ovos_utils.log import LOG
 from ovos_utils.xdg_utils import xdg_data_home
@@ -10,30 +10,20 @@ from ovos_plugin_manager.templates.hotwords import HotWordEngine, HotWordVerifie
 from ovos_plugin_manager.utils import PluginTypes, PluginConfigTypes
 
 
-def find_wake_word_plugins() -> dict:
-    """
-    Find all installed plugins
-    @return: dict plugin names to entrypoints
-    """
+def find_wake_word_plugins() -> Dict[str, Type[HotWordEngine]]:
+    """Map the name of each installed wake word plugin to its class."""
     from ovos_plugin_manager.utils import find_plugins
     return find_plugins(PluginTypes.WAKEWORD)
 
 
 def load_wake_word_plugin(module_name: str) -> Type[HotWordEngine]:
-    """
-    Get an uninstantiated class for the requested module_name
-    @param module_name: Plugin entrypoint name to load
-    @return: Uninstantiated class
-    """
+    """Return the class of wake word plugin `module_name`, or None when it is not installed."""
     from ovos_plugin_manager.utils import load_plugin
     return load_plugin(module_name, PluginTypes.WAKEWORD)
 
 
-def find_wake_word_verifier_plugins() -> dict:
-    """
-    Find all installed plugins
-    @return: dict plugin names to entrypoints
-    """
+def find_wake_word_verifier_plugins() -> Dict[str, Type[HotWordVerifier]]:
+    """Map the name of each installed wake word verifier plugin to its class."""
     from ovos_plugin_manager.utils import find_plugins
     return find_plugins(PluginTypes.WAKEWORD_VERIFIER)
 
@@ -91,32 +81,40 @@ def get_ww_supported_langs() -> dict:
 
 
 def get_hotwords_config(config: dict = None) -> dict:
-    """
-    Get relevant configuration for factory methods
-    @param config: global Configuration OR plugin class-specific configuration
-    @return: plugin class-specific configuration
-    """
+    """Return the wake word configurations: the ``hotwords`` section of `config` (default ``Configuration()``)."""
     from ovos_plugin_manager.utils.config import get_plugin_config
     return get_plugin_config(config, "hotwords")
 
 
-def get_ww_id(plugin_name, ww_name, ww_config):
+def get_ww_id(plugin_name: str, ww_name: str, ww_config: dict) -> str:
+    """Return ``<plugin_name>_<ww_name>_<hash>``; the hash does not depend on the key order of `ww_config`."""
     ww_hash = md5(json.dumps(ww_config, sort_keys=True).encode("utf-8")).hexdigest()
     return f"{plugin_name}_{ww_name}_{ww_hash}"
 
 
-def scan_wws():
-    ww_ids = {}
+def scan_wws() -> dict:
+    """Not implemented: always raises NotImplementedError."""
     raise NotImplementedError("plugin wake word metadata reporting is WIP")
-    return ww_ids
 
 
-def get_wws(scan=False):
+def get_wws(scan: bool = False) -> dict:
+    """Read the wake word configurations in ``<xdg data>/OPM/ww_configs/<lang>``.
+
+    `scan=True` calls `scan_wws` first, which is not implemented.
+
+    Returns:
+        dict: file name to wake word configuration
+    """
     if scan:
-        scan_wws()
+        try:
+            scan_wws()
+        except NotImplementedError:
+            LOG.warning("scan_wws() is not yet implemented; skipping plugin scan")
     ww_ids = {}
     for lang in get_ww_supported_langs():
         WW_FOLDER = f"{xdg_data_home()}/OPM/ww_configs/{lang}"
+        if not os.path.isdir(WW_FOLDER):
+            continue
         for voice in os.listdir(WW_FOLDER):
             with open(f"{WW_FOLDER}/{voice}") as f:
                 ww_ids[voice] = json.load(f)
@@ -143,13 +141,11 @@ class OVOSWakeWordFactory:
 
     @staticmethod
     def load_module(module: str, hotword: str, hotword_config: dict) -> HotWordEngine:
-        """
-        Get an initialized HotWordEngine using the specified module and hotword
+        """Get an initialized HotWordEngine using the specified module and hotword
         @param module: hotword plugin to load (not parsed)
         @param hotword: string hotword to load
         @param hotword_config: configuration for the specified `hotword`.
             Equivalent to Configuration()['hotwords'][hotword]
-        @param loop: Unused
         @return: Initialized HotWordEngine
         """
         # config here is config['hotwords'][module]
@@ -177,6 +173,8 @@ class OVOSWakeWordFactory:
             LOG.warning(f"replace ` ` in {hotword} with `_`")
             hotword = hotword.replace(' ', '_')
         ww_config = ww_configs.get(hotword)
+        if ww_config is None:
+            raise ValueError(f"Unknown hotword: {hotword}")
         module = ww_config.get("module", "pocketsphinx")
         try:
             return cls.load_module(module, hotword, ww_config)

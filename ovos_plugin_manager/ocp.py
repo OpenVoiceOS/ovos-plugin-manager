@@ -1,3 +1,5 @@
+import traceback
+
 from ovos_plugin_manager.utils import PluginTypes
 from ovos_plugin_manager.templates.ocp import OCPStreamExtractor
 from ovos_utils.log import LOG
@@ -68,29 +70,36 @@ class StreamHandler:
             try:
                 self.extractors[plugin] = clazz()
                 LOG.info(f"Loaded OCP plugin: {plugin}")
-            except:
+            except Exception:
                 LOG.error(f"Failed to load {plugin}")
                 continue
 
     def _get_sei_plugs(self, uri):
-        return [plug for plug in self.extractors.values()
+        return [(name, plug) for name, plug in self.extractors.items()
                 if any((uri.startswith(f"{sei}//") for sei in plug.supported_seis))]
+
+    @staticmethod
+    def _log_failure(plugin: str, error: Exception):
+        # the text of the exception often holds the URL, and the URL a token:
+        # log the type and the stack only
+        LOG.error(f"{plugin} failed to extract a stream: {type(error).__name__}")
+        LOG.debug("".join(traceback.format_tb(error.__traceback__)))
 
     def _extract_from_sei(self, uri, video=True):
         # attempt to use a dedicated stream extractor if requested
-        for plug in self._get_sei_plugs(uri):
+        for name, plug in self._get_sei_plugs(uri):
             try:
                 return plug.extract_stream(uri, video)
             except Exception as e:
-                LOG.exception(f"error extracting stream with {plug}")
+                self._log_failure(name, e)
 
     def _extract_from_url(self, uri, video=True):
-        for plug in self.extractors.values():
+        for name, plug in self.extractors.items():
             try:
                 if plug.validate_uri(uri):
                     return plug.extract_stream(uri, video)
             except Exception as e:
-                LOG.exception(f"error extracting stream with {plug}")
+                self._log_failure(name, e)
 
     def extract_stream(self, uri, video=True):
         meta = {}

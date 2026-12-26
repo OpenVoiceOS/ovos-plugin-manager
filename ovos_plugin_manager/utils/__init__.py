@@ -14,11 +14,11 @@
 from collections import deque
 
 import time
-import warnings
 from enum import Enum
+from importlib.metadata import entry_points
 from ovos_utils.log import LOG, log_deprecation, deprecated
 from threading import Event, Lock
-from typing import Optional, Union
+from typing import Iterable, Optional, Union
 
 DEPRECATED_ENTRYPOINTS = {
     "ovos.plugin.gui": "opm.gui",
@@ -26,7 +26,7 @@ DEPRECATED_ENTRYPOINTS = {
     "ovos.plugin.phal.admin": "opm.phal.admin",
     "ovos.plugin.skill": "opm.skill",
     "ovos.plugin.microphone": "opm.microphone",
-    "ovos.plugin.VAD": "opm.vad",
+    "ovos.plugin.VAD": "opm.VAD",
     "ovos.plugin.g2p": "opm.g2p",
     "ovos.plugin.audio2ipa": "opm.audio2ipa",
     'mycroft.plugin.stt': "opm.stt",
@@ -56,6 +56,7 @@ class PluginTypes(str, Enum):
     VOICE_EMBEDDINGS = "opm.embeddings.voice"
     TEXT_EMBEDDINGS = "opm.embeddings.text"
     GUI = "opm.gui"
+    GUI_ADAPTER = "opm.gui_adapter"
     PHAL = "opm.phal"
     ADMIN = "opm.phal.admin"
     SKILL = "opm.skill"
@@ -76,15 +77,22 @@ class PluginTypes(str, Enum):
     DIALOG_TRANSFORMER = "opm.transformer.dialog"
     TTS_TRANSFORMER = "opm.transformer.tts"
     INTENT_TRANSFORMER = "opm.transformer.intent"
+    TYPED_SLOTS_TRANSFORMER = "opm.transformer.typed_slots"
     AGENT_MEMORY = "opm.agents.memory"
     AGENT_MULTIMODAL_ADAPTER = "opm.agents.multimodal_adapter"
-    QUESTION_SOLVER = "opm.solver.question"
-    CHAT_SOLVER = "opm.solver.chat"
-    TLDR_SOLVER = "opm.solver.summarization"
-    ENTAILMENT_SOLVER = "opm.solver.entailment"
-    MULTIPLE_CHOICE_SOLVER = "opm.solver.multiple_choice"
-    READING_COMPREHENSION_SOLVER = "opm.solver.reading_comprehension"
-    COREFERENCE_SOLVER = "opm.coreference"
+    AGENT_CHAT = "opm.agents.chat"
+    AGENT_CHAT_MULTIMODAL = "opm.agents.chat.multimodal"
+    AGENT_RETRIEVAL = "opm.agents.retrieval"
+    AGENT_DOC_RETRIEVAL = "opm.agents.retrieval.documents"
+    AGENT_QA_RETRIEVAL = "opm.agents.retrieval.qa"
+    AGENT_RERANKER = "opm.agents.reranker"
+    AGENT_SUMMARIZER = "opm.agents.summarizer"
+    AGENT_CHAT_SUMMARIZER = "opm.agents.summarizer.chat"
+    AGENT_EXTRACTIVE_QA = "opm.agents.extractive_qa"
+    AGENT_NLI = "opm.agents.nli"
+    AGENT_COREF = "opm.agents.coref"
+    AGENT_YES_NO = "opm.agents.yesno"
+    AGENT_OPTION_MATCHER = "opm.agents.option_matcher"
     KEYWORD_EXTRACTION = "opm.keywords"
     UTTERANCE_SEGMENTATION = "opm.segmentation"
     TOKENIZATION = "opm.tokenization"
@@ -93,8 +101,20 @@ class PluginTypes(str, Enum):
     AUDIO_PLAYER = "opm.media.audio"
     VIDEO_PLAYER = "opm.media.video"
     WEB_PLAYER = "opm.media.web"
+    MEDIA_PROVIDER = "opm.media.provider"  # media catalog/search providers (replace OCP search skills)
     PERSONA = "opm.plugin.persona"  # personas are a dict, they have no config because they ARE a config
+    CONTROL_PANEL_PAGE = "opm.control_panel.page"  # pages are a dict too: an ovos-control-panel page description
+    AGENT_TOOLBOX = "opm.agents.toolbox"
+    VOICE_CLONE = "opm.vc"
 
+    # solver plugins are deprecated!
+    QUESTION_SOLVER = "opm.solver.question"
+    CHAT_SOLVER = "opm.solver.chat"
+    TLDR_SOLVER = "opm.solver.summarization"
+    ENTAILMENT_SOLVER = "opm.solver.entailment"
+    MULTIPLE_CHOICE_SOLVER = "opm.solver.multiple_choice"
+    READING_COMPREHENSION_SOLVER = "opm.solver.reading_comprehension"
+    COREFERENCE_SOLVER = "opm.coreference"
 
 class PluginConfigTypes(str, Enum):
     TRIPLES = "opm.triples.config"
@@ -105,6 +125,7 @@ class PluginConfigTypes(str, Enum):
     VOICE_EMBEDDINGS = "opm.embeddings.voice.config"
     TEXT_EMBEDDINGS = "opm.embeddings.text.config"
     GUI = "opm.gui.config"
+    GUI_ADAPTER = "opm.gui_adapter.config"
     PHAL = "opm.phal.config"
     ADMIN = "opm.phal.admin.config"
     SKILL = "opm.skill.config"
@@ -125,15 +146,24 @@ class PluginConfigTypes(str, Enum):
     DIALOG_TRANSFORMER = "opm.transformer.dialog.config"
     TTS_TRANSFORMER = "opm.transformer.tts.config"
     INTENT_TRANSFORMER = "opm.transformer.intent.config"
+    TYPED_SLOTS_TRANSFORMER = "opm.transformer.typed_slots.config"
     AGENT_MEMORY = "opm.agents.memory.config"
     AGENT_MULTIMODAL_ADAPTER = "opm.agents.multimodal_adapter.config"
-    QUESTION_SOLVER = "opm.solver.config"
-    CHAT_SOLVER = "opm.solver.chat.config"
-    TLDR_SOLVER = "opm.solver.summarization.config"
-    ENTAILMENT_SOLVER = "opm.solver.entailment.config"
-    MULTIPLE_CHOICE_SOLVER = "opm.solver.multiple_choice.config"
-    READING_COMPREHENSION_SOLVER = "opm.solver.reading_comprehension.config"
-    COREFERENCE_SOLVER = "opm.coreference.config"
+    AGENT_CHAT = "opm.agents.chat.config"
+    AGENT_CHAT_MULTIMODAL = "opm.agents.chat.multimodal.config"
+    AGENT_RETRIEVAL = "opm.agents.retrieval.config"
+    AGENT_DOC_RETRIEVAL = "opm.agents.retrieval.documents.config"
+    AGENT_QA_RETRIEVAL = "opm.agents.retrieval.qa.config"
+    AGENT_RERANKER = "opm.agents.reranker.config"
+    AGENT_SUMMARIZER = "opm.agents.summarizer.config"
+    AGENT_CHAT_SUMMARIZER = "opm.agents.summarizer.chat.config"
+    AGENT_EXTRACTIVE_QA = "opm.agents.extractive_qa.config"
+    AGENT_NLI = "opm.agents.nli.config"
+    AGENT_COREF = "opm.agents.coref.config"
+    AGENT_YES_NO = "opm.agents.yesno.config"
+    AGENT_OPTION_MATCHER = "opm.agents.option_matcher.config"
+    AGENT_TOOLBOX = "opm.agents.toolbox.config"
+    VOICE_CLONE = "opm.vc.config"
     KEYWORD_EXTRACTION = "opm.keywords.config"
     UTTERANCE_SEGMENTATION = "opm.segmentation.config"
     TOKENIZATION = "opm.tokenization.config"
@@ -142,7 +172,16 @@ class PluginConfigTypes(str, Enum):
     AUDIO_PLAYER = "opm.media.audio.config"
     VIDEO_PLAYER = "opm.media.video.config"
     WEB_PLAYER = "opm.media.web.config"
+    MEDIA_PROVIDER = "opm.media.provider.config"
 
+    # solver plugins are deprecated!
+    QUESTION_SOLVER = "opm.solver.config"
+    CHAT_SOLVER = "opm.solver.chat.config"
+    TLDR_SOLVER = "opm.solver.summarization.config"
+    ENTAILMENT_SOLVER = "opm.solver.entailment.config"
+    MULTIPLE_CHOICE_SOLVER = "opm.solver.multiple_choice.config"
+    READING_COMPREHENSION_SOLVER = "opm.solver.reading_comprehension.config"
+    COREFERENCE_SOLVER = "opm.coreference.config"
 
 def find_plugins(plug_type: PluginTypes = None) -> dict:
     """
@@ -164,9 +203,8 @@ def find_plugins(plug_type: PluginTypes = None) -> dict:
     for plug in plugs:
         for entry_point in _iter_entrypoints(plug):
             try:
+                # no log here: the skill manager calls this in a loop
                 entrypoints[entry_point.name] = entry_point.load()
-                if entry_point.name not in entrypoints:
-                    LOG.debug(f"Loaded plugin entry point {entry_point.name}")
             except Exception as e:
                 if entry_point not in find_plugins._errored:
                     find_plugins._errored.append(entry_point)
@@ -178,38 +216,18 @@ def find_plugins(plug_type: PluginTypes = None) -> dict:
 
 find_plugins._errored = []
 
-# compat with older python versions
-try:
-    from importlib_metadata import entry_points
+def _iter_plugins(plug_type):
+    """
+    Yields all entry points for the specified plugin group.
 
-    def _iter_plugins(plug_type):
-        """
-        Yields all entry points for the specified plugin group.
-        
-        Parameters:
-            plug_type: The entry point group name to search for.
-        
-        Yields:
-            Entry points belonging to the specified group.
-        """
-        for entry_point in entry_points(group=plug_type):
-            yield entry_point
-except ImportError:
+    Parameters:
+        plug_type: The entry point group name to search for.
 
-    import pkg_resources  # deprecated in newer python versions
-
-    def _iter_plugins(plug_type):
-        """
-        Yield all entry points for the specified plugin group using pkg_resources.
-        
-        Parameters:
-            plug_type (str): The entry point group name to search for.
-        
-        Yields:
-            EntryPoint: Each discovered entry point in the specified group.
-        """
-        for entry_point in pkg_resources.iter_entry_points(plug_type):
-            yield entry_point
+    Yields:
+        Entry points belonging to the specified group.
+    """
+    for entry_point in entry_points(group=plug_type):
+        yield entry_point
 
 
 def _iter_entrypoints(plug_type: Union[str, PluginTypes]):
@@ -259,6 +277,8 @@ def load_plugin(plug_name: str, plug_type: Optional[PluginTypes] = None):
     Returns:
         The loaded plugin object if found; otherwise, None.
     """
+    if isinstance(plug_name, str):
+        plug_name = plug_name.strip()  # a config file can hold a trailing space
     plugins = find_plugins(plug_type)
     if plug_name in plugins:
         return plugins[plug_name]
@@ -267,15 +287,29 @@ def load_plugin(plug_name: str, plug_type: Optional[PluginTypes] = None):
     return None
 
 
-@deprecated("normalize_lang has been deprecated! update to 'from ovos_utils.lang import standardize_lang_tag'", "1.0.0")
-def normalize_lang(lang):
-    warnings.warn(
-        "update to 'from ovos_utils.lang import standardize_lang_tag'",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    from ovos_utils.lang import standardize_lang_tag
-    return standardize_lang_tag(lang)
+def next_fallback_module(fallback: Optional[str],
+                         tried: Iterable[str]) -> Optional[str]:
+    """Return the next module of a factory's fallback chain, or None.
+
+    A factory reads `fallback_module` from the configuration block of the module
+    it just failed to build, then tries that module instead. The name of a
+    fallback says nothing about whether the plugin is installed, and a module
+    needs no configuration block of its own to be installable: a block holds
+    settings, not availability. A factory therefore follows any fallback that is
+    named and that it has not tried yet, and stops when the chain names nothing
+    new. Stopping on a name already tried is what keeps a chain that points back
+    at itself from recursing until the process dies.
+
+    Args:
+        fallback: the `fallback_module` of the module that just failed, if any.
+        tried: every module this walk has already attempted.
+
+    Returns:
+        The module to try next, or None when the walk is finished.
+    """
+    if fallback and fallback not in tried:
+        return fallback
+    return None
 
 
 class ReadWriteStream:

@@ -1,5 +1,7 @@
 import json
 import os
+from typing import Dict, Optional, Type
+
 from ovos_plugin_manager.templates.tts import TTS, TTSContext, TTSValidator, TextToSpeechCache, ConcatTTS
 from ovos_plugin_manager.utils import PluginTypes, PluginConfigTypes
 from ovos_utils.log import LOG
@@ -7,21 +9,14 @@ from ovos_utils.xdg_utils import xdg_data_home
 from hashlib import md5
 
 
-def find_tts_plugins() -> dict:
-    """
-    Find all installed plugins
-    @return: dict plugin names to entrypoints
-    """
+def find_tts_plugins() -> Dict[str, Type[TTS]]:
+    """Map the name of each installed TTS plugin to its class."""
     from ovos_plugin_manager.utils import find_plugins
     return find_plugins(PluginTypes.TTS)
 
 
-def load_tts_plugin(module_name: str) -> type(TTS):
-    """
-    Get an uninstantiated class for the requested module_name
-    @param module_name: Plugin entrypoint name to load
-    @return: Uninstantiated class
-    """
+def load_tts_plugin(module_name: str) -> Type[TTS]:
+    """Return the class of TTS plugin `module_name`, or None when it is not installed."""
     from ovos_plugin_manager.utils import load_plugin
     return load_plugin(module_name, PluginTypes.TTS)
 
@@ -36,11 +31,7 @@ def get_tts_configs() -> dict:
 
 
 def get_tts_module_configs(module_name: str) -> dict:
-    """
-    Get a dict of lang to list of valid config dicts for a specific plugin
-    @param module_name: name of plugin to get configurations for
-    @return: {lang: [list of config dicts]}
-    """
+    """Map each language of plugin `module_name` to its configurations, in ascending ``priority`` order (default 60)."""
     from ovos_plugin_manager.utils.config import load_plugin_configs
     configs = load_plugin_configs(module_name, PluginConfigTypes.TTS)
     # let's sort by priority key
@@ -49,30 +40,23 @@ def get_tts_module_configs(module_name: str) -> dict:
     return configs
 
 
-def get_tts_lang_configs(lang, include_dialects=False):
-    """
-    Get a dict of plugins names to sorted list of valid configurations
-    @param lang: language to get configurations for (i.e. en, en-US)
-    @param include_dialects: If true, include configs for other locales
-        (i.e. include en-GB configs for lang=en-US)
-    @return: dict plugin name to list of valid configs sorted by priority
+def get_tts_lang_configs(lang: str, include_dialects: bool = False) -> dict:
+    """Map each TTS plugin to its configurations for `lang`.
+
+    With `include_dialects`, configurations for other dialects are included (en-GB for lang=en-US).
     """
     from ovos_plugin_manager.utils.config import get_plugin_language_configs
     return get_plugin_language_configs(PluginTypes.TTS, lang, include_dialects)
 
 
-def get_tts_supported_langs():
-    """
-    Get a dict of languages to valid configuration options
-    @return: dict lang to list of plugins that support that lang
-    """
+def get_tts_supported_langs() -> dict:
+    """Map each language to the TTS plugins that support it."""
     from ovos_plugin_manager.utils.config import get_plugin_supported_languages
     return get_plugin_supported_languages(PluginTypes.TTS)
 
 
 def get_tts_config(config: dict = None, module: str = None) -> dict:
-    """
-    Get relevant configuration for factory methods
+    """Get relevant configuration for factory methods
     @param config: global Configuration OR plugin class-specific configuration
     @param module: TTS module to get configuration for
     @return: plugin class-specific configuration
@@ -81,13 +65,21 @@ def get_tts_config(config: dict = None, module: str = None) -> dict:
     return get_plugin_config(config, 'tts', module)
 
 
-def get_voice_id(plugin_name, lang, tts_config):
+def get_voice_id(plugin_name: str, lang: str, tts_config: dict) -> str:
+    """Return ``<plugin_name>_<lang>_<hash>``; the hash does not depend on the key order of `tts_config`."""
     tts_hash = md5(json.dumps(tts_config,
                               sort_keys=True).encode("utf-8")).hexdigest()
     return f"{plugin_name}_{lang}_{tts_hash}"
 
 
-def scan_voices():
+def scan_voices() -> dict:
+    """Write each voice of the installed TTS plugins to ``<xdg data>/OPM/voice_configs/<lang>/<voice_id>.json``.
+
+    The keys priority, display_name, offline and gender move into a ``meta`` dict, and ``module`` is set to the plugin name.
+
+    Returns:
+        dict: voice_id to the voice configuration written
+    """
     voice_ids = {}
     for lang in get_tts_supported_langs():
         VOICES_FOLDER = f"{xdg_data_home()}/OPM/voice_configs/{lang}"
@@ -109,12 +101,19 @@ def scan_voices():
     return voice_ids
 
 
-def get_voices(scan=False):
+def get_voices(scan: bool = False) -> dict:
+    """Read the voice configurations that `scan_voices` wrote; `scan=True` runs it first.
+
+    Returns:
+        dict: file name to voice configuration
+    """
     if scan:
         scan_voices()
     voice_ids = {}
     for lang in get_tts_supported_langs():
         VOICES_FOLDER = f"{xdg_data_home()}/OPM/voice_configs/{lang}"
+        if not os.path.isdir(VOICES_FOLDER):
+            continue
         for voice in os.listdir(VOICES_FOLDER):
             with open(f"{VOICES_FOLDER}/{voice}") as f:
                 voice_ids[voice] = json.load(f)
