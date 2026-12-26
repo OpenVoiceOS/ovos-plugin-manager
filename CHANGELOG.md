@@ -1,8 +1,24 @@
 # Changelog
 
+## [3.3.5a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.5a2) (2026-12-26)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.5a1...3.3.5a2)
+
+**Closed issues:**
+
+- GUIExtension.handle\_remove\_namespace drops the session of the close message [\#524](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/524)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#553](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/553) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.3.5a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.5a1) (2026-12-23)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.3a2...3.3.5a1)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.4a1...3.3.5a1)
+
+## [3.3.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/3.3.4a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/3.3.3a2...3.3.4a1)
 
 **Merged pull requests:**
 
@@ -313,10 +329,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.11.1a1...2.11.1a2)
 
-**Merged pull requests:**
-
-- docs: rewrite README in Simplified Technical English [\#423](https://github.com/OpenVoiceOS/ovos-plugin-manager/pull/423) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [2.11.1a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.11.1a1) (2026-07-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/2.11.0a1...2.11.1a1)
@@ -455,15 +467,15 @@
 
 ## [2.0.0a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/2.0.0a1) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...2.0.0a1)
-
-## [1.0.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a3) (2025-07-22)
-
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...1.0.4a3)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a2...2.0.0a1)
 
 ## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a2) (2025-07-22)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a2)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a3...1.0.4a2)
+
+## [1.0.4a3](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a3) (2025-07-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-plugin-manager/compare/1.0.4a1...1.0.4a3)
 
 ## [1.0.4a1](https://github.com/OpenVoiceOS/ovos-plugin-manager/tree/1.0.4a1) (2025-06-18)
 
