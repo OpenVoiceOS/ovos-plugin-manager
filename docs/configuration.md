@@ -12,7 +12,7 @@ A factory reads a section of the OVOS configuration, selects a plugin and builds
 
 ## Factories
 
-<!-- check: source stt.py tts.py wakewords.py vad.py microphone.py g2p.py audio2ipa.py language.py vc.py keywords.py segmentation.py tokenization.py postag.py coreference.py gui.py -->
+<!-- check: factories stt.py tts.py wakewords.py vad.py microphone.py g2p.py audio2ipa.py language.py vc.py keywords.py segmentation.py tokenization.py postag.py coreference.py gui.py -->
 
 | Factory | Section | Module when none is set |
 | :--- | :--- | :--- |
@@ -65,9 +65,9 @@ The wake word factory has a different key, `fallback_ww`. See [wake words](api/w
 
 `ovos_plugin_manager.utils.config.get_plugin_config(config, section, module)` returns one dictionary for one plugin.
 
-1. It takes the section from `config`, or from the loaded configuration when `config` is `None`.
+1. It takes the section from `config`, or from the loaded configuration when `config` is `None`. When the section is absent, it uses the whole mapping as the section.
 2. It takes the settings block of `module`. The default `module` is the `module` key of the section.
-3. It adds each section value that is not a dictionary, when the block does not set it. It leaves out `module`, `translation_module` and `detection_module`.
+3. It adds each section value that is not a dictionary, when the block does not set it. It does not copy `translation_module` and `detection_module`. When a module name is known, the result has `module`, the name of the plugin.
 4. It adds the top level `lang`, except for the `hotwords`, `VAD`, `listener` and `gui` sections.
 
 A block value wins over a section value.

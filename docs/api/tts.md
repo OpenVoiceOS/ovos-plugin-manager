@@ -28,7 +28,7 @@ audio_file, phonemes = tts.synth("Hello world")
 }
 ```
 
-`create` builds the class, sets its `plugin_id` and runs its validator. It raises `ValueError` without a `module` and `RuntimeError` for an unknown name. It raises the error of the plugin when the import or a check fails.
+`create` builds the class, sets its `plugin_id` and runs its validator. It raises `ValueError` without a `module`. It raises `RuntimeError` for a name that is not installed and for a plugin that fails to import. The log holds the import error. It raises the error of the plugin when the constructor or a check fails.
 
 ## TTS
 
@@ -56,7 +56,7 @@ The playback thread belongs to `ovos-audio`. A program without it calls `synth` 
 
 The base class reads these keys of the plugin settings.
 
-<!-- check: source templates/tts.py utils/tts_cache.py -->
+<!-- check: settings templates/tts.py utils/tts_cache.py -->
 
 | Key | Default | Effect |
 | :--- | :--- | :--- |

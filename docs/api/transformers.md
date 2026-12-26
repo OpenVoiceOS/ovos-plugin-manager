@@ -121,7 +121,7 @@ An audio transformer receives the audio in chunks. The runner calls `feed_audio_
 
 `AudioLanguageDetector` is an audio transformer that implements `detect(audio_data, valid_langs=None)`, which returns `(lang, probability)`. Its `transform` puts `stt_lang` and `lang_probability` in the context.
 
-A runner drops the output of a transformer that returns the wrong shape or that raises an error. The chain continues. `DialogTransformersService` does not check the type of the dialog. See [issue 526](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/526).
+The utterance, metadata and intent runners drop the output of a transformer that returns the wrong shape. Each runner logs a transformer that raises an error and continues the chain. The dialog, TTS and audio runners do not check the types of the output. The audio runner can keep the audio of a transformer that fails after `on_speech_end`. For dialogs, see [issue 526](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/526).
 
 ## Order
 

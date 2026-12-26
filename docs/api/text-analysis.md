@@ -64,7 +64,7 @@ A triples plugin extends `TriplesExtractor` and implements `extract_triples(docu
 
 ## Embeddings
 
-<!-- check: source templates/embeddings.py -->
+<!-- check: implements templates/embeddings.py -->
 
 | Class | The plugin implements |
 | :--- | :--- |

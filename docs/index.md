@@ -8,7 +8,25 @@ verify: python3 docs/check_examples.py
 see: plugin-types.md, ../README.md
 -->
 
-OPM finds and loads the plugins of OpenVoiceOS. It knows 65 entry point groups, deprecated ones included. [Install it](../README.md#install), then read the pages in this order.
+OPM finds and loads the plugins of OpenVoiceOS. It knows 65 entry point groups, deprecated ones included.
+
+## Quickstart
+
+Some features on these pages are in prereleases only, so install a prerelease. The [README](../README.md#install) lists those parts and the extras.
+
+```bash
+uv pip install --prerelease=allow ovos-plugin-manager
+```
+
+```python
+from ovos_plugin_manager.stt import find_stt_plugins
+
+print(sorted(find_stt_plugins()))  # the names of the installed STT plugins
+```
+
+## Pages
+
+Read the pages in this order.
 
 | Page | What you get |
 | :--- | :--- |

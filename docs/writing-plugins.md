@@ -85,7 +85,7 @@ MY_STT_CONFIG = {
 
 ## Runtime requirements
 
-The template classes have a `runtime_requirements` class property. The host reads it to decide when it can load the plugin. The `STT` and `TTS` classes use the defaults of `RuntimeRequirements`, which ask for network and internet access. A plugin that runs offline overrides the property.
+Some template classes, for example `STT`, `TTS`, `HotWordEngine` and `PHALPlugin`, have a `runtime_requirements` class property. It describes the connectivity that the plugin needs. The plugin manager does not act on it. The `STT` and `TTS` classes use the defaults of `RuntimeRequirements`, which ask for network and internet access. A plugin that runs offline overrides the property.
 
 ```python
 from ovos_utils import classproperty
@@ -106,7 +106,7 @@ class MyOfflineSTT(STT):
                                    no_network_fallback=True)
 ```
 
-The wake word, VAD, G2P and language classes already declare an offline plugin.
+The wake word, VAD, G2P and language classes declare an offline plugin.
 
 ---
 [← Configuration](configuration.md) · [Home](index.md) · [Next →](api/stt.md)

@@ -48,7 +48,7 @@ The plugin extends the data class `ovos_plugin_manager.templates.microphone.Micr
 | `frames_per_chunk` | the number of frames in one chunk |
 | `seconds_per_chunk` | the duration of one chunk |
 
-<!-- check: source templates/microphone.py -->
+<!-- check: attributes templates/microphone.py:Microphone -->
 
 | Field | Default |
 | :--- | :--- |

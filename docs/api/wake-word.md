@@ -68,7 +68,7 @@ A verifier checks the audio of a detection and rejects a false one. It extends `
 | `get_ww_id(plugin_name, ww_name, ww_config)` | `<plugin>_<phrase>_<hash of the settings>` |
 | `get_wws(scan=False)` | read the files under the XDG data folder `OPM/ww_configs/<lang>/` |
 
-`get_wws(scan=True)` raises `NotImplementedError`, because `scan_wws` is not written.
+`scan_wws()` is not written and raises `NotImplementedError`. `get_wws(scan=True)` logs a warning, skips the scan and reads the files that exist.
 
 ---
 [← Text to speech](tts.md) · [Home](../index.md) · [Next →](vad.md)

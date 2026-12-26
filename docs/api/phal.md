@@ -42,7 +42,7 @@ The service `ovos-PHAL` loads the plugins. It passes the settings of the entry p
 
 Each handler takes the bus message and does nothing until the plugin overrides it.
 
-<!-- check: source templates/phal.py -->
+<!-- check: handlers templates/phal.py:PHALPlugin -->
 
 | Handler | Bus message |
 | :--- | :--- |
@@ -83,13 +83,15 @@ Each handler takes the bus message and does nothing until the plugin overrides i
 | `on_viseme` | `enclosure.mouth.viseme` |
 | `on_viseme_list` | `enclosure.mouth.viseme_list` |
 
-The last six handlers run only while mouth events are on. The messages `enclosure.mouth.events.activate` and `enclosure.mouth.events.deactivate` turn them on and off. `shutdown` removes each subscription.
+The last six handlers run only while mouth events are on. The messages `enclosure.mouth.events.activate` and `enclosure.mouth.events.deactivate` turn them on and off.
+
+`shutdown` removes the subscriptions of the handlers in this table and of the two mouth event messages. A plugin that calls `self.bus.on` removes that subscription in its own `shutdown`, and then calls `super().shutdown()`.
 
 `emit(msg_type, msg_data=None)` sends the message `ovos.PHAL.<name>.<msg_type>`.
 
 ## Validator
 
-The class attribute `validator` names a `PHALValidator`. The host calls `validator.validate(config)` and does not load the plugin when it returns `False`. The default returns `True` unless the settings have `enabled` set to `False`. A plugin for one kind of device checks the device there.
+The class attribute `validator` names a `PHALValidator`. The host calls `validator.validate(config)` and does not load the plugin when it returns `False`. The default returns `True` when `enabled` is `true` or is not in the settings. Each other value, `null` included, gives `False`. A plugin for one kind of device checks the device there.
 
 ```python
 import os
@@ -110,12 +112,14 @@ class MyPlugin(PHALPlugin):
 
 ## Admin plugins
 
-`AdminPlugin` and `AdminValidator` are the same classes for the group `opm.phal.admin`. `ovos-PHAL` loads an admin plugin only when its settings have `"enabled": true`.
+`AdminPlugin` and `AdminValidator` are the same classes for the group `opm.phal.admin`. The settings of an admin plugin are under `PHAL` > `admin`. `ovos-PHAL` loads an admin plugin only when those settings have `"enabled": true`.
 
 ```json
 {
   "PHAL": {
-    "my-lights": {"enabled": true}
+    "admin": {
+      "my-lights": {"enabled": true}
+    }
   }
 }
 ```

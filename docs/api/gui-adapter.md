@@ -10,6 +10,12 @@ see: phal.md, control-panel.md
 
 A GUI adapter plugin draws the pages of the assistant with one technology, for example in a browser or a terminal. `ovos-gui` has no display of its own. It loads each installed adapter and sends each page to all of them. The group is `opm.gui_adapter`.
 
+The adapter loader of `ovos-gui` is in prereleases only, so install a prerelease.
+
+```bash
+uv pip install --prerelease=allow ovos-gui
+```
+
 ## Write an adapter
 
 ```python
@@ -29,7 +35,7 @@ my-log-display = "my_package:LogDisplay"
 
 The constructor is `AbstractGUIPlugin(config, bus=None)`. A plugin overrides only the handlers that it can draw. Each other handler does nothing.
 
-<!-- check: source templates/gui.py -->
+<!-- check: templates templates/gui.py:AbstractGUIPlugin -->
 
 | Template | Handler |
 | :--- | :--- |
@@ -84,7 +90,9 @@ Each handler takes `(skill_id, data, session_id="default")`. `dispatch_template`
 
 ## GUI extensions
 
-`GUIExtension`, published under `opm.gui`, adds behavior for one platform, such as a home screen. `OVOSGuiFactory.create(config=None, bus=None, gui=None)` builds the one that `gui.module` names. The default is `generic`, the base class. A home screen needs `homescreen_supported` in the settings and the package `ovos-gui`.
+`GUIExtension`, published under `opm.gui`, adds behavior for one platform, such as a home screen. `OVOSGuiFactory.create(config=None, bus=None, gui=None)` builds the one that `gui.module` names. The default is `generic`, the base class. The home screen support of `bind_homescreen` needs `homescreen_supported` in the settings and the module `ovos_gui.homescreen`.
+
+`ovos-gui` 1.3.4 has this module and loads the extension. It needs an `ovos-plugin-manager` below 3.0.0. The `ovos-gui` 1.6 prereleases do not have this module. They load GUI adapters only.
 
 ---
 [← PHAL](phal.md) · [Home](../index.md) · [Next →](control-panel.md)

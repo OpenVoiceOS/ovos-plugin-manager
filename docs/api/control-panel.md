@@ -32,7 +32,7 @@ PAGE: ControlPanelPage = {
 
 ## Fields
 
-<!-- check: source templates/control_panel.py -->
+<!-- check: typeddict templates/control_panel.py:ControlPanelPage -->
 
 | Field | Required | Content |
 | :--- | :--- | :--- |

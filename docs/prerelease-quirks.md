@@ -23,7 +23,7 @@ A backend implements `_stop`, and the template owns `stop`. It reports each `Pla
 
 ## PHAL plugins
 
-`PHALPlugin.shutdown` removes each subscription that the plugin made.
+`PHALPlugin.shutdown` removes each subscription that the base class made. A plugin removes the subscriptions that it made itself. The stable release leaves some subscriptions of the base class, for example the one of `enclosure.eyes.level`.
 
 ## Old entry point groups
 

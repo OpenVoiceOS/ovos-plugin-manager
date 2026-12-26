@@ -33,7 +33,7 @@ my-ping-pipeline = "my_package:Ping"
 
 `match` returns an `IntentHandlerMatch` or `None`.
 
-<!-- check: source templates/pipeline.py -->
+<!-- check: dataclass templates/pipeline.py:IntentHandlerMatch -->
 
 | Field of `IntentHandlerMatch` | Content |
 | :--- | :--- |

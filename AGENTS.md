@@ -36,7 +36,7 @@ uvx ruff check .
 
 ## Docs
 
-After a change of a public signature, a default or a group, run this check. It compares the pages with the source. It needs Python 3.11 or later.
+After a change of a public signature, a default or a group, run this check. It compares the marked tables, the signatures, the imports and the group names in the pages with the source. It does not check the prose. It needs Python 3.11 or later.
 
 ```bash
 python3 docs/check_examples.py

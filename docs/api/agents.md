@@ -71,9 +71,9 @@ A `MultimodalChatEngine` extends `ChatEngine`. Its `continue_chat` takes and ret
 | Ranking | Use |
 | :--- | :--- |
 | `rerank(query, options, lang=None, return_index=False)` | `(score, option)` items, or `(score, index)` |
-| `select_answer(query, options, lang=None, return_index=False)` | the first item of `rerank` |
+| `select_answer(query, options, lang=None, return_index=False)` | the option of the first item of `rerank`, or its index, without the score |
 
-<!-- check: source templates/agents.py -->
+<!-- check: implements templates/agents.py -->
 
 | Class | Method that the plugin implements |
 | :--- | :--- |

@@ -47,7 +47,7 @@ The plugin extends `ovos_plugin_manager.templates.vad.VADEngine` and implements 
 
 `extract_speech` starts to collect when more than `thresh` of the recent frames hold speech. It returns when more than `thresh` of them are silent. It returns `None` when the audio ends before that.
 
-<!-- check: source templates/vad.py -->
+<!-- check: settings templates/vad.py -->
 
 | Settings key | Default |
 | :--- | :--- |
