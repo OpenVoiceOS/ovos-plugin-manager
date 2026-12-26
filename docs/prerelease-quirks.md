@@ -13,7 +13,7 @@ This page lists the behaviours of a `dev` alpha that differ from the last stable
 ## Plugin types
 
 - The agent engine types, other than `opm.agents.memory` and `opm.agents.multimodal_adapter`, are in alphas only.
-- `opm.control_panel.page`, `opm.gui_adapter`, `opm.media.provider`, `opm.transformer.typed_slots` and `opm.vc` are in alphas only.
+- `opm.agents.toolbox`, `opm.control_panel.page`, `opm.gui_adapter`, `opm.media.provider`, `opm.transformer.typed_slots` and `opm.vc` are in alphas only.
 - The runners of `ovos_plugin_manager.transformer_services` are in alphas only.
 - The `media` extra is in alphas only.
 
@@ -31,7 +31,7 @@ The discovery functions find a VAD plugin that is published under `ovos.plugin.V
 
 ## Deprecations
 
-The coreference, installation, plugin entry and hardware modules log a deprecation warning. See [deprecated parts](deprecated.md).
+The solver classes and the coreference, installation, plugin entry and hardware modules log a deprecation warning. See [deprecated parts](deprecated.md).
 
 ---
 [← Deprecated parts](deprecated.md) · [Home](index.md)

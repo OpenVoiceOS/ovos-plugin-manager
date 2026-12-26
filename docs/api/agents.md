@@ -35,7 +35,7 @@ engine = load_chat_plugin("my-echo-chat")(config={})
 answer = engine.get_response("hello")
 ```
 
-The package has no factory for agent plugins. The program that uses an engine passes its settings dictionary to the class. Each engine has the `lang` property. It is the `lang` setting, or the language of the session.
+The package has no factory for agent plugins. The program that uses an engine passes its settings dictionary to the class. Each engine has the `lang` property. It is the `lang` setting, or the language of the session. `MultimodalAdapter` is the exception: its base class takes no settings and has no `lang`.
 
 ## Messages
 

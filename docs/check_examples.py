@@ -24,7 +24,8 @@ A comment line `<!-- check: KIND ARGUMENTS -->` checks the table after it:
   attributes FILE:CLASS  class attributes and their values
   dataclass FILE:CLASS the fields
   typeddict FILE:CLASS the fields, and which fields are required
-  implements FILE      each class and the abstract method of its row
+  implements FILE      each class and the abstract method of its row; in a row
+                       with `except`, each method is one that the class has
   source FILE ...      each `code` item is a name or a string of FILE
 
 FILE is relative to ovos_plugin_manager/.
@@ -375,10 +376,15 @@ def check_implements(params, rows):
     errors = []
     for row in rows:
         cls = class_node(params[0], code_of(row[0])[0])
+        methods = {n.name for n in cls.body if isinstance(n, ast.FunctionDef)}
         abstract = {n.name for n in cls.body if isinstance(n, ast.FunctionDef)
                     and any(ast.unparse(d).endswith("abstractmethod") for d in n.decorator_list)}
-        errors += [f"{cls.name} has no abstract method {m}" for m in code_of(row[1])[:1]
-                   if m not in abstract]
+        if "except" in row[1]:
+            errors += [f"{cls.name} has no concrete method {m}" for m in code_of(row[1])
+                       if m not in methods - abstract]
+        else:
+            errors += [f"{cls.name} has no abstract method {m}" for m in code_of(row[1])[:1]
+                       if m not in abstract]
     return errors
 
 

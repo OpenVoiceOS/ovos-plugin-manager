@@ -51,7 +51,7 @@ PAGE: ControlPanelPage = {
 | `i18n` | no | a folder of `<lang>.json` files |
 | `routes` | no | a function that adds routes |
 | `uploads` | no | the routes that take a file, with the largest size of each |
-| `manual` | no | a link to the technical manual |
+| `manual` | no | a link to the technical manual. The panel accepts it and does not show it |
 
 The panel owns this contract and checks each page. Its [page reference](https://github.com/OpenVoiceOS/ovos-control-panel/blob/dev/docs/pages.md) lists the menu groups and the meaning of each field.
 

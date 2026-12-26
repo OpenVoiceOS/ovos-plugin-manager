@@ -112,7 +112,7 @@ class MyPlugin(PHALPlugin):
 
 ## Admin plugins
 
-`AdminPlugin` and `AdminValidator` are the same classes for the group `opm.phal.admin`. The settings of an admin plugin are under `PHAL` > `admin`. `ovos-PHAL` loads an admin plugin only when those settings have `"enabled": true`.
+`AdminPlugin` and `AdminValidator` are the same classes for the group `opm.phal.admin`. The settings of an admin plugin are under `PHAL` > `admin`. A separate process of the `ovos-PHAL` package, `ovos_PHAL_admin`, loads the admin plugins. It loads one only when its settings have `"enabled": true`.
 
 ```json
 {

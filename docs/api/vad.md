@@ -67,7 +67,7 @@ The sample rate is the `sample_rate` argument, or `listener.sample_rate`, or 160
 | `load_vad_plugin(module_name)` | one class, or `None` |
 | `get_vad_configs()` | plugin name to its settings |
 | `get_vad_module_configs(module_name)` | the settings of one plugin |
-| `get_vad_config(config=None)` | the VAD section of `config` or of the configuration |
+| `get_vad_config(config=None)` | the merged settings of the plugin that `module` names. Without a `module`, the `VAD` section |
 
 ---
 [← Wake words](wake-word.md) · [Home](../index.md) · [Next →](microphone.md)

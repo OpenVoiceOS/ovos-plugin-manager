@@ -31,7 +31,7 @@ A G2P plugin extends `Grapheme2PhonemePlugin` and implements `get_ipa`, `get_arp
 | `get_arpa(word, lang, ignore_oov=False)` | the ARPA phonemes of one word |
 | `utterance2ipa(utterance, lang, ignore_oov=False)` | the IPA phonemes of a sentence |
 | `utterance2arpa(utterance, lang, ignore_oov=False)` | the ARPA phonemes of a sentence |
-| `utterance2visemes(utterance, lang, default_dur=0.1)` | mouth shapes with their duration |
+| `utterance2visemes(utterance, lang, default_dur=0.1)` | `(viseme, end time)` items. The end time is in seconds from the start of the speech |
 | `available_languages` | the languages of the plugin |
 
 A plugin raises `OutOfVocabulary` for a word without phonemes.
@@ -72,7 +72,7 @@ A triples plugin extends `TriplesExtractor` and implements `extract_triples(docu
 | `VoiceEmbedder` | `get_embeddings`, from audio |
 | `ImageEmbedder` | `get_embeddings`, from an image frame |
 | `FaceEmbedder` | `get_embeddings`, from a face frame |
-| `EmbeddingsDB` | the collection and vector operations below |
+| `EmbeddingsDB` | each operation below, except `distance`. The base class computes `distance` |
 
 <!-- check: methods templates/embeddings.py:EmbeddingsDB -->
 

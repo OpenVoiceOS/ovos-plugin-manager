@@ -14,7 +14,7 @@ see: docs/index.md
 
 ## Install
 
-The agent engine types, transformer runners, media providers, voice cloning, control panel pages and GUI adapters are in prereleases only, so install a prerelease.
+The agent engine types, agent toolboxes, transformer runners and typed slots transformers are in prereleases only. Media providers, voice cloning, control panel pages and GUI adapters are in prereleases only too, so install a prerelease.
 
 ```bash
 uv pip install --prerelease=allow ovos-plugin-manager
