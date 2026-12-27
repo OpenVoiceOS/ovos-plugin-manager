@@ -37,7 +37,7 @@ The solver classes in `ovos_plugin_manager.templates.solvers` are deprecated. Th
 
 A solver translates its input and output when the constructor has `enable_tx=True`. An agent engine does not translate.
 
-The solver classes have open defects, for example [530](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/530), [536](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/536), [537](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/537) and [544](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/544). `get_question_solver_configs`, `get_question_solver_lang_configs` and `get_question_solver_supported_langs` raise `ValueError` when a question solver is installed. `get_question_solver_module_configs` works. It reads the group `opm.solver.config`.
+The solver classes have open defects, for example [536](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/536), [537](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/537) and [544](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/544). `get_question_solver_configs`, `get_question_solver_lang_configs` and `get_question_solver_supported_langs` raise `ValueError` when a question solver is installed. `get_question_solver_module_configs` works. It reads the group `opm.solver.config`.
 
 ## Coreference solvers
 

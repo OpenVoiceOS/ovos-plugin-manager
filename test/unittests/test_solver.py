@@ -1,7 +1,8 @@
 import unittest
 from unittest.mock import Mock, patch, MagicMock
 
-from ovos_plugin_manager.templates.solvers import QuestionSolver, auto_detect_lang, auto_translate, AbstractSolver
+from ovos_plugin_manager.templates.solvers import (AbstractSolver, QACorpusSolver, QuestionSolver,
+                                                   auto_detect_lang, auto_translate)
 from ovos_plugin_manager.utils import PluginTypes, PluginConfigTypes
 
 
@@ -175,6 +176,35 @@ class TestQuestionSolverBaseMethods(unittest.TestCase):
         # translation
         ans = solver.spoken_answer("not english", lang="unk")
         solver.translator.translate.assert_called()
+
+
+class TestQACorpusSolver(unittest.TestCase):
+    class FAQ(QACorpusSolver):
+        def query(self, query, lang, k=1):
+            return [("opening time", 0.9), ("closing time", 0.6)][:k]
+
+    def setUp(self):
+        self.detector = Mock()
+        self.detector.detect.return_value = "en"
+        self.solver = self.FAQ(internal_lang="en", detector=self.detector)
+        self.solver.load_corpus({"opening time": "9 am", "closing time": "5 pm"})
+
+    def test_spoken_answer_with_explicit_language(self):
+        self.assertEqual(self.solver.spoken_answer("when do you open", lang="en"), "9 am")
+        self.detector.detect.assert_not_called()
+
+    def test_ranked_answers_with_detected_language(self):
+        answers = self.solver.retrieve_from_corpus("business hours", k=2)
+        self.assertEqual(answers, [(0.9, "9 am"), (0.6, "5 pm")])
+        self.detector.detect.assert_called_once_with("business hours")
+
+    def test_translate_answers_after_lookup(self):
+        self.solver.enable_tx = True
+        self.solver.translate = Mock(side_effect=lambda text, source_lang, target_lang:
+                                     f"[{target_lang}] {text}")
+        self.solver.config["min_conf"] = 0.8
+        answers = self.solver.retrieve_from_corpus("horario", k=2, lang="es")
+        self.assertEqual(answers, [(0.9, "[es] 9 am")])
 
 
 class TestQuestionSolver(unittest.TestCase):
