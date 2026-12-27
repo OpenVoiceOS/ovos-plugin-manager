@@ -4,7 +4,7 @@ A ``MediaProvider`` is a media *catalog/search* plugin — the in-process
 replacement for the old OCP search skills (``OVOSCommonPlaybackSkill`` +
 ``@ocp_search``). The OCP pipeline loads providers and asks each one to search.
 
-The whole contract is **one method**::
+The one method that a provider must implement is ``search``::
 
     search(signals, lang="en-us", *, supported_playback_types=None,
            blocked_genres=None, region=None, session_id=None) -> list[Release]
@@ -13,8 +13,11 @@ The whole contract is **one method**::
 describe the request environment the pipeline knows about — a provider reads
 whichever it cares about and ignores the rest. A provider that cannot serve the
 query (wrong media, the device can't render it, a blocked genre, no network/API
-key, …) just returns an empty list. There is nothing else to implement:
-availability and routing are the provider's own concern.
+key, …) just returns an empty list. Availability and routing are the provider's
+own concern.
+
+A provider with a fixed catalogue can also give its names with ``catalog_names``,
+so that the pipeline knows "cadena ser" as a station.
 
 Stream extraction is unchanged: a ``Release.uri`` may be a ``"{sei}//{uri}"``
 deferred stream resolved at playback by the existing ``opm.ocp.extractor`` plugins.
@@ -22,7 +25,7 @@ deferred stream resolved at playback by the existing ``opm.ocp.extractor`` plugi
 from __future__ import annotations
 
 from abc import ABCMeta, abstractmethod
-from typing import TYPE_CHECKING, ClassVar, List, Optional, Set
+from typing import ClassVar, Iterable, List, Optional, Set, TYPE_CHECKING, Tuple
 
 if TYPE_CHECKING:
     # mediavocab is an optional dependency: opm only needs it for type hints here.
@@ -50,7 +53,7 @@ class MediaProvider(metaclass=ABCMeta):
                session_id: Optional[str] = None) -> List["Release"]:
         """Return candidate playables for ``signals``.
 
-        The single method a provider must implement.
+        The only method a provider must implement.
 
         Args:
             signals: the query (:class:`mediavocab.Signals`).
@@ -66,6 +69,20 @@ class MediaProvider(metaclass=ABCMeta):
         by its own ``match_confidence``), or ``[]`` when this provider cannot
         serve the query.
         """
+
+    def catalog_names(self) -> Iterable[Tuple[str, str]]:
+        """Optional: ``(label, name)`` of each name in a fixed catalogue.
+
+        For example ``("radio_station", "Cadena SER")``. The label says what the name
+        is. Give full names, because a short form can be an ordinary word: "Radio Sol"
+        is a station, and "sol" is the sun. A catalogue that is only known through
+        :meth:`search`, as for a streaming service, gives nothing.
+
+        Yield the names one at a time: the pipeline writes them to disk and keeps no
+        list in memory. It reads them one time, on a thread of its own, so this may
+        read a file or the network.
+        """
+        return ()
 
     def shutdown(self) -> None:
         """Optional: release any resources the provider holds."""

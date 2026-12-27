@@ -12,7 +12,7 @@ def _release(title="Song", media_type=MediaType.MUSIC, conf=0.9, uri="http://x")
 
 
 class TestMediaProviderTemplate(unittest.TestCase):
-    """The contract is one method: search(signals, lang, **context) -> list[Release]."""
+    """A provider must implement search(signals, lang, **context) -> list[Release]."""
 
     def setUp(self):
         from ovos_plugin_manager.templates.media_provider import MediaProvider
@@ -57,6 +57,17 @@ class TestMediaProviderTemplate(unittest.TestCase):
 
         with self.assertRaises(TypeError):
             _Incomplete()  # search() not implemented
+
+    def test_a_provider_gives_no_names_by_default(self):
+        self.assertEqual(list(self.cls().catalog_names()), [])
+
+    def test_a_provider_can_give_its_names_one_at_a_time(self):
+        class _Stations(self.cls):
+            def catalog_names(self):
+                yield "radio_station", "Cadena SER"
+
+        self.assertEqual(next(iter(_Stations().catalog_names())),
+                         ("radio_station", "Cadena SER"))
 
     def test_shutdown_is_a_noop_by_default(self):
         self.cls().shutdown()  # must not raise
