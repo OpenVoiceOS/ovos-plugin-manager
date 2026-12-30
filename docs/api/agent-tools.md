@@ -82,7 +82,7 @@ The constructor runs `discover_tools`. When that fails, the toolbox tries again 
 
 A toolbox ignores a call with another `toolbox_id`. It also answers `ovos.persona.tools.<toolbox_id>.call`, the form with the identifier in the message type. Each answer is the response message of the request and names the `toolbox_id`.
 
-The `error` text is the class name of the exception and its message. For an error inside a tool, the class name is `RuntimeError`, not the class that the tool raised. See [issue 525](https://github.com/OpenVoiceOS/ovos-plugin-manager/issues/525).
+The `error` text contains the exception class name and its message. If the tool itself raises, the bus reports that exception (for example, `KeyError: 'missing'`). Direct callers of `call_tool` still get a `RuntimeError` with the original exception as its cause.
 
 ---
 [← Agent plugins](agents.md) · [Home](../index.md) · [Next →](media-provider.md)

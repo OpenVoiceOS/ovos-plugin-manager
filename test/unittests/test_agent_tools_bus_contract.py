@@ -76,6 +76,27 @@ class TestToolsBusContract(unittest.TestCase):
         self.assertNotIn("result", answers[0])
         self.assertTrue(answers[0]["error"].startswith("ValueError: Unknown tool 'nope'"))
 
+    def test_tool_error_names_the_exception_raised_by_the_tool(self):
+        def fail(args):
+            raise KeyError(args.word)
+
+        self.toolbox.get_tool("word_length").tool_call = fail
+        kwargs = {"word": "missing"}
+        with self.assertRaises(RuntimeError) as raised:
+            self.toolbox.call_tool("word_length", kwargs)
+        self.assertIsInstance(raised.exception.__cause__, KeyError)
+
+        answers = _answers(self.bus, "ovos.persona.tools.call",
+                           {"toolbox_id": "wordnet", "name": "word_length", "kwargs": kwargs})
+        self.assertEqual(answers, [{"toolbox_id": "wordnet", "error": "KeyError: 'missing'"}])
+
+    def test_invalid_arguments_keep_the_input_validation_error(self):
+        answers = _answers(self.bus, "ovos.persona.tools.call",
+                           {"toolbox_id": "wordnet", "name": "word_length", "kwargs": {}})
+        self.assertEqual(len(answers), 1)
+        self.assertTrue(answers[0]["error"].startswith("ValueError: Tool input validation failed"))
+        self.assertEqual(self.toolbox.runs, [])
+
     def test_static_call_for_another_toolbox_is_silent(self):
         self.assertEqual(_answers(self.bus, "ovos.persona.tools.call",
                                   {"toolbox_id": "other", "name": "word_length", "kwargs": {"word": "x"}}), [])
