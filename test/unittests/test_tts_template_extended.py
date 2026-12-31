@@ -313,3 +313,27 @@ class TestTTSValidator(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCacheLanguage(unittest.TestCase):
+    """A request with no language is a request in the language of the plugin."""
+
+    def test_engines_in_two_languages_share_no_audio(self) -> None:
+        class EchoTTS(_DummyTTS):
+            def get_tts(self, sentence, wav_file, lang=None, voice=None):
+                Path(wav_file).write_text(self.lang)
+                return wav_file, None
+
+        with tempfile.TemporaryDirectory() as cache_dir, \
+                patch.dict(TTSContext._caches, clear=True), \
+                patch("ovos_plugin_manager.utils.tts_cache.get_tmp_cache_dir",
+                      side_effect=lambda folder: os.path.join(cache_dir, folder)):
+            for lang in ("pt-PT", "de-DE"):
+                tts = EchoTTS(config={"lang": lang, "voice": "x", "preloaded_cache": cache_dir})
+                tts._plugin_id = "echo"
+                audio, _ = tts.synth("42")
+                self.assertEqual(Path(str(audio)).read_text(), lang)
+
+    def test_explicit_lang_wins(self) -> None:
+        tts = _DummyTTS(config={"lang": "pt-PT"})
+        self.assertEqual(tts._get_ctxt({"lang": "de-DE"}).lang, "de-DE")
