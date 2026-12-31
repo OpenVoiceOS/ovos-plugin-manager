@@ -469,6 +469,10 @@ class CorpusSolver(QuestionSolver):
     @auto_translate(translate_keys=["query"])
     def retrieve_from_corpus(self, query: str, k: int = 3, lang: Optional[str] = None) -> List[Tuple[float, str]]:
         """return top_k matches from indexed corpus"""
+        return self._retrieve_from_corpus(query, k, lang)
+
+    def _retrieve_from_corpus(self, query: str, k: int, lang: Optional[str]) -> List[Tuple[float, str]]:
+        """Return scored documents before translating them or looking up their answers."""
         res = []
         for doc, score in self.query(query, lang, k=k):
             # this log can be very spammy, only enable for debug during dev
@@ -511,7 +515,7 @@ class QACorpusSolver(CorpusSolver):
     @auto_translate(translate_keys=["query"])
     def retrieve_from_corpus(self, query: str, k: int = 1, lang: Optional[str] = None) -> List[Tuple[float, str]]:
         res = []
-        for doc, score in super().retrieve_from_corpus(query, k, lang):
+        for score, doc in self._retrieve_from_corpus(query, k, lang):
             LOG.debug(f"Answer {len(res) + 1} (score: {score}): {self.answers[doc]}")
             res.append((score, self.answers[doc]))
         return res
