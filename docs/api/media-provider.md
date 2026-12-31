@@ -42,9 +42,12 @@ my-radio = "my_package:MyRadio"
 | Method | Use |
 | :--- | :--- |
 | `search(signals, lang='en-us', *, supported_playback_types=None, blocked_genres=None, region=None, session_id=None)` | the plugin implements it. Return a list of `Release` |
+| `catalog_names()` | optional. Yield `(label, name)` for each name in a fixed catalogue, such as `("radio_station", "Cadena SER")` |
 | `shutdown()` | release resources |
 
 `signals` is a `mediavocab.Signals` object that describes the request. The other arguments narrow the search. The constructor is `MediaProvider(config=None)`.
+
+The names from `catalog_names` show the OCP pipeline that a request is for media: "pon cadena ser" asks for a station, and "pon la mesa" asks to set the table. Yield full names, one at a time. The pipeline reads them one time, on a thread of its own, and keeps them on disk. A provider that only knows its catalogue through a search does not implement the method.
 
 ## Load providers
 
