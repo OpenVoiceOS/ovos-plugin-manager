@@ -66,7 +66,6 @@ stt = OVOSSTTFactory.create({"stt": {"module": "my-stt"}})  # one of those names
 | [GUI adapters](docs/api/gui-adapter.md) | display plugins |
 | [Control panel pages](docs/api/control-panel.md) | pages of the web interface |
 | [Deprecated parts](docs/deprecated.md) | what new code does not use |
-| [Prerelease quirks](docs/prerelease-quirks.md) | how an alpha differs from the stable release |
 | [OVOS technical manual: Plugin Manager](https://openvoiceos.github.io/beta-technical-manual/plugin-manager/) | how OpenVoiceOS discovers and loads plugins |
 
 ## Related projects

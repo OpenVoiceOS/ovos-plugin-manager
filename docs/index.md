@@ -52,4 +52,3 @@ Read the pages in this order.
 | [GUI adapters](api/gui-adapter.md) | display plugins |
 | [Control panel pages](api/control-panel.md) | pages for the web interface |
 | [Deprecated parts](deprecated.md) | what replaces each old part |
-| [Prerelease quirks](prerelease-quirks.md) | how an alpha differs from the stable release |

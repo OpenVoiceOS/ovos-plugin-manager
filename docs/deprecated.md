@@ -100,4 +100,4 @@ The discovery functions also read these old group names. A plugin that is publis
 | `ovos.ocp.extractor` | `opm.ocp.extractor` |
 
 ---
-[← Control panel](api/control-panel.md) · [Home](index.md) · [Next →](prerelease-quirks.md)
+[← Control panel](api/control-panel.md) · [Home](index.md)
