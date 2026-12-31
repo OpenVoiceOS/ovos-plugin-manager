@@ -53,6 +53,10 @@ class AgentTool:
     )
 
 
+class _ToolExecutionError(RuntimeError):
+    """Wrap a tool failure for direct callers while retaining its cause for the bus."""
+
+
 class ToolBox(ABC):
     """
     Abstract base class for a ToolBox plugin.
@@ -171,8 +175,9 @@ class ToolBox(ABC):
             result: ToolOutput = self.call_tool(name, tool_kwargs)
             self.bus.emit(message.response({"result": result.model_dump(mode='json'), "toolbox_id": self.toolbox_id}))
         except Exception as e:
-            # Catch all execution exceptions (including ValueErrors from call_tool)
-            error: str = f"{type(e).__name__}: {str(e)}"
+            # OVOS-TOOLS-1 §4.2 reports the tool's own exception on the bus.
+            exc = e.__cause__ if isinstance(e, _ToolExecutionError) and e.__cause__ is not None else e
+            error = f"{type(exc).__name__}: {exc}"
             self.bus.emit(message.response({"error": error, "toolbox_id": self.toolbox_id}))
 
     @staticmethod
@@ -272,7 +277,7 @@ class ToolBox(ABC):
             raw_or_validated_result: ToolCallReturn = tool.tool_call(validated_args)
         except Exception as e:
             # Re-raise with more context
-            raise RuntimeError(f"Tool execution failed for '{name}' in ToolBox '{self.toolbox_id}'") from e
+            raise _ToolExecutionError(f"Tool execution failed for '{name}' in ToolBox '{self.toolbox_id}'") from e
 
         # 3. Output Validation/Casting
         if isinstance(raw_or_validated_result, ToolOutput):
